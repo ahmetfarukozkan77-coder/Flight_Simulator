@@ -1,0 +1,11 @@
+onbellek/
+yedek/
+node_modules/
+dist/
+.env*
+*.key
+*.pem
+*.log
+*.zip
+Thumbs.db
+.DS_Store

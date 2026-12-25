@@ -1,0 +1,104 @@
+# Three Rivers Flight Sim: oyun kılavuzu
+
+Kurulum için [README](README.md) dosyasına bak.
+
+## Temel kumandalar
+
+| Tuş | İş |
+| --- | --- |
+| P | Park frenini bırak |
+| Shift / Ctrl | Gaz artır / azalt |
+| S veya ↓ | Burnu kaldır |
+| W veya ↑ | Burnu indir |
+| A / D veya ← / → | Yatış |
+| Q / E | Dümen |
+| F / V | Flap aç / topla |
+| B | Fren |
+| C | Kamera |
+| N | Hava durumunu değiştir |
+| Esc | Duraklat |
+
+Tam gaz ver, 55 kt'ta burnu kaldır, 75-80 kt ile tırman.
+
+## Uçak seçmek
+
+Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S veya Boeing 737-800'ü seç. Seçim kaydedilir.
+
+182S daha ağır ve hızlıdır. Farkları:
+
+- **Pervane devri ayrı ayarlanır:** U azaltır, I artırır. Xbox kolunda RB + yön sol / sağ. Kalkış ve inişte 2400'de bırak, seyirde 2200-2300 yeter.
+- **Manifold** göstergesi motor gücünü gösterir. Seyirde gazı 20-23 arasında tut.
+- 55 kt'ta burnu kaldır, 80-85 kt ile tırman, 65 kt ile in.
+- Flap sınırları: 10° için 140 kt, 20° için 120 kt, tam flap için 100 kt.
+
+### Boeing 737-800
+
+- Pist en az 1.800 m (6.000 ft) olsun. Pittsburgh'ta KAGC 28 yeter, KPIT rahattır.
+- **Kalkış:** Flap 5 hazır gelir. Tam gaz, 135 kt'ta burnu yavaşça 15°'ye kaldır, yükselince **L** ile tekerleri topla. Hız 210 kt'ı geçince **V** ile flapları kapat.
+- **Seyir:** 220-250 kt, gaz %45 civarı. En çok 340 kt.
+- **İniş:** Uzaktan yavaşla. 200 kt altında flap 5 ve 15, sonra **L** ile tekerler, 175 kt altında flap 30. Yaklaşma 140 kt, gaz %44 civarı. 30 ft'te gazı kes, burnu 2-3° kaldır.
+- **Durma:** Teker değince kanat frenleri kendiliğinden kalkar. **Ctrl** basılı kalırsa ters itki açılır, **B** ile frenle.
+- **X** havada hız frenini açar / kapatır. Xbox kolunda tekerler yön sağ, hız freni RB + Y, ters itki yerde B basılı.
+- Ekranlar çalışır: hız, irtifa, ufuk, rota haritası, motorlar. MCP (üst sıra) ve CDU yalnızca gösterir. Otopilot yok.
+
+## Uçuş planı ve harita
+
+**Start flying** dünya haritasını açar. Oyun yalnızca seçtiğin bölgeyi yükler.
+
+- Yer bulmak için üstteki arama kutusuna şehir, havaalanı kodu veya simge yaz (San Francisco, KSFO, Golden Gate, Kapadokya) ya da haritayı uzaklaştırıp gez.
+- Seçtiğin yer yüklü bölgenin (kesik çizgili daire) dışındaysa **Fly** deyince oyun yeni bölgeyle yeniden açılır.
+- Kalkış ve varış arası en çok 210 km olabilir.
+- Bölgede yalnızca asfalt veya beton pistli havaalanları var (dünyada 9.503).
+
+- Bir havaalanına tıkla: **Set departure** veya **Set arrival**. Pist rüzgâra göre seçilir, istersen değiştir.
+- Boş bir yere tıkla: yüksekliği ve yönü seç, **Fly from here** de.
+- Varış seçiliyse havada mavi kareler rotayı gösterir. İçlerinden geçerek git.
+- Uçuşta **Esc > Map and route** ile varışı değiştirebilir veya başka bir noktaya geçebilirsin.
+- **J** yalnızca kareleri gizler. **H** göstergeleri azaltır, ikinci basışta etiketler ve kareler dahil hepsini gizler.
+
+## Xbox kolu
+
+Kolu USB veya Bluetooth ile bağla, bir tuşa bas. Düzen Microsoft Flight Simulator 2024 varsayılanıdır; menüler de kolla gezilir. Tam liste: **Paused > Controls > Xbox controller**.
+
+| Kol | İş |
+| --- | --- |
+| Sol çubuk | Yatış ve burun |
+| LT / RT | Dümen |
+| A / B | Gaz artır / azalt |
+| RB + A / RB + B | Tam gaz / rölanti |
+| X | Fren |
+| RB + X | Park freni |
+| Yön yukarı / aşağı | Flap topla / aç |
+| RB + sağ çubuk | Trim |
+| RB + yön aşağı | Motoru çalıştır / durdur |
+| Sağ çubuk, basınca | Bak, bakışı sıfırla |
+| LB + yön tuşları | Hızlı bakış ve oturma yeri |
+| LB + A | Akıllı kamera |
+| LB + Y | Aktif duraklatma |
+| LB + View | Harita ve rota |
+| RB + View | Rotaya dön |
+| View / Menu | Kokpit-dış görünüm / duraklat |
+
+## Hasar
+
+Sert inişte lastik patlar veya teker kırılır; pervane, kanat ucu, kuyruk ve flap da hasar alır. Yeniden başlayınca uçak onarılmış olur. Kapatmak için **Settings > Damage > Crashes only**.
+
+## Klavye yardımı
+
+Tuşu bırakınca uçak yatış açısını korur. Gerçek davranışı istersen **Settings > Keyboard assist > Off** seç. Kolla uçarken yardım devreye girmez.
+
+## Daha iyi görüntü
+
+**Settings > Graphics quality** altında **High** veya **Ultra** seç. Yavaşlarsa **Medium**'a dön.
+
+**Resolution:** Automatic, hızı koruyarak netliği ayarlar. Sharpest, dış dünyayı her zaman ekranın tam çözünürlüğünde çizer. Kokpit her durumda tam çözünürlüktedir.
+
+**Load map ahead:** On iken harita, uçağın birazdan varacağı yeri de önceden yükler. Biraz daha fazla internet kullanır. Harita diske kaydedilmez, oyun kapanınca silinir.
+
+**Türbülans:** Canlı havada kalkış noktana en yakın istasyonun raporu kullanılır. Rüzgâr hamleliyse uçak sarsılır; Settings'ten **Light** veya **Off** yapabilirsin.
+
+**3B ağaçlar** yere yakın uçarken görünür, yerleri gerçek hava fotoğrafından gelir. Ağaçlara çarpma hesabı yoktur. Nehir yansıması ilk açılışta internetten kıyı verisi indirir.
+
+## Yavaş çalışırsa
+
+Settings'te çözünürlüğü **Fast** yap, 3B ağaçları ve hacimsel bulutu kapat. Laptopu prize tak.

@@ -1,0 +1,20 @@
+// Three Rivers Flight Sim local server. No dependencies, only Node.js 18+.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { exec } from 'node:child_process';
+const here = path.dirname(fileURLToPath(import.meta.url)), ROOT = fs.existsSync(path.join(here, 'oyun')) ? path.join(here, 'oyun') : path.join(here, 'dist'), CACHE = path.join(here, 'onbellek'), PORT = +(process.env.PORT || 5180);
+const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.bin': 'application/octet-stream' };
+const UA = 'ThreeRiversFlightSim/1.0 (personal flight simulator)', mem = new Map();
+const send = (r, c, b, h = {}) => { r.writeHead(c, h); r.end(b); };
+async function get(u) { const r = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(u + ' -> ' + r.status); return { b: Buffer.from(await r.arrayBuffer()), t: r.headers.get('content-type') || 'application/octet-stream' }; }
+async function tile(res, key, url, type) { const f = path.join(CACHE, key); try { const b = await fs.promises.readFile(f); return send(res, 200, b, { 'Content-Type': type, 'Cache-Control': 'max-age=604800' }); } catch { /* not cached */ } const { b } = await get(url); await fs.promises.mkdir(path.dirname(f), { recursive: true }); fs.promises.writeFile(f, b).catch(() => {}); send(res, 200, b, { 'Content-Type': type, 'Cache-Control': 'max-age=604800' }); }
+export const server = http.createServer(async (q, s) => {
+  try {
+    const u = new URL(q.url, 'http://x'), p = decodeURIComponent(u.pathname); let m;
+    if (p === '/api/metar') { const ids = (u.searchParams.get('ids') || 'KAGC').replace(/[^A-Z,]/g, '').slice(0, 40), c = mem.get(ids); if (c && Date.now() - c.at < 3e5) return send(s, 200, c.b, { 'Content-Type': 'application/json' }); let r, er; for (const base of ['https://aviationweather.gov/api/data/metar', 'https://aviationweather.gov/api/site/metar']) { try { r = await get(`${base}?ids=${ids}&format=json`); JSON.parse(r.b); break; } catch (e) { er = e; r = null; } } if (!r) throw er; mem.set(ids, { at: Date.now(), b: r.b }); return send(s, 200, r.b, { 'Content-Type': 'application/json' }); }
+    if ((m = p.match(/^\/tiles\/elev\/(\d+)\/(\d+)\/(\d+)\.png$/))) return await tile(s, `yukseklik/${m[1]}/${m[2]}/${m[3]}.png`, `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${m[1]}/${m[2]}/${m[3]}.png`, 'image/png');
+    if ((m = p.match(/^\/tiles\/img\/(\d+)\/(\d+)\/(\d+)$/))) return await tile(s, `goruntu/${m[1]}/${m[2]}/${m[3]}.jpg`, `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${m[1]}/${m[2]}/${m[3]}`, 'image/jpeg');
+    const f = path.normalize(path.join(ROOT, p === '/' ? 'index.html' : p)); if (!f.startsWith(ROOT + path.sep)) return send(s, 403, ''); const st = await fs.promises.stat(f).catch(() => null); if (!st?.isFile()) return send(s, 404, 'Not found'); s.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' }); fs.createReadStream(f).pipe(s);
+  } catch (e) { console.warn(e.message); if (!s.headersSent) send(s, 502, e.message); }
+});
+server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.log('The game is already running, opening the browser.'); open(); setTimeout(() => process.exit(0), 1500); } else throw e; });
+const url = `http://localhost:${PORT}/`; const open = () => { if (process.env.NO_OPEN) return; exec(process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open ${url}` : `xdg-open ${url}`, () => {}); };
+server.listen(PORT, '127.0.0.1', () => { console.log(`\n  Three Rivers Flight Sim is running: ${url}\n  Close this window to quit the game.\n`); open(); });

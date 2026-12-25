@@ -1,0 +1,31 @@
+// Önden yükleme: Google haritasını yalnızca kameranın gördüğü yere göre değil, uçağın 10–30 sn sonra olacağı yere göre de ister.
+// Diske kayıt yapılmaz; parçalar oturum boyunca bellekte durur. Ekranda görünen parçalar her zaman önce iner.
+import { Euler, PerspectiveCamera, Vector3 } from 'three';
+import { clamp } from './geo.js';
+export class Ahead {
+  constructor(tiles) {
+    this.t = tiles; this.cam = new PerspectiveCamera(70, 2, 5, 60000); this.on = false; this.side = 0; this.sT = 0; this.v = new Vector3(); this.e = new Euler(0, 0, 0, 'YXZ'); this.k = .5;
+    const base = tiles.calculateTileViewError.bind(tiles);
+    // Karo yalnızca ön kamera için gerekiyorsa indirme ve açma kuyruğunda arkaya geçer (büyük sayı önce iner)
+    tiles.calculateTileViewError = (tile, out) => {
+      base(tile, out); const I = tiles.cameraInfo[0]; if (!this.on || !I) { tile.priority = 3; tile.aE = undefined; tile.aF = true; return; }
+      const bv = tile.engineData.boundingVolume, d = bv.distanceToPoint(I.position), p = tile.parent, f = d * tiles.errorFalloffDensity; tile.aE = d ? tile.geometricError / (d * I.sseDenominator) - tiles.errorFalloff * (1 - Math.exp(-f * f)) : Infinity; tile.aF = out.inView && bv.intersectsFrustum(I.frustum);
+      // Bir karo ancak kardeşlerinin hepsi hazırken netleşir; bu yüzden ekran dışındaki kardeşler de aynı önceliği alır
+      tile.priority = (tile.aF || p?.aF) && (!p || p.aE === undefined || p.aE > tiles.errorTarget) ? 3 : out.inView ? 2 : 1;
+    };
+  }
+  // Artık gerekmeyen ama inmiş karolar açma sırasının sonuna geçer; yoksa yeni görünen yerlerin önünü tıkarlar
+  stale() { const t = this.t; for (const k of t.loadingTiles) if (!t.lruCache.isUsed(k)) k.priority = 0; }
+  // m: { pos, vel (m/sn), rate (dönüş, rad/sn), agl (m) }
+  update(m, cam, w, h, cost = 0) {
+    const t = this.t, on = !!m; if (on !== this.on) { this.on = on; if (!on) t.deleteCamera(this.cam); }
+    if (!on) return; let sp = m.vel.length(); if (sp < 5) { m.vel.set(Math.sin(m.hdg), 0, -Math.cos(m.hdg)).multiplyScalar(5); sp = 5; } const now = performance.now(), q = t.stats, busy = q.queued + q.downloading + t.parseQueue.items.length, c = this.cam;
+    // Hızlı uçakta daha uzağa bakılır. Kuyruk doluysa mesafe kısalır, boşsa uzar.
+    const want = busy > 60 ? 9 : busy > 25 ? 16 : 26; this.T = this.T ? this.T + (want - this.T) * .04 : 12; const d = clamp(sp * this.T, 350, 4200), T = d / sp, a = clamp(m.rate * Math.min(T, 12), -1.2, 1.2) / 2, s = Math.sin(a), k = Math.cos(a);
+    let yaw = Math.atan2(-m.vel.x, -m.vel.z) - a * 2; this.v.set(m.vel.x * k - m.vel.z * s, 0, m.vel.x * s + m.vel.z * k).multiplyScalar(d / sp);
+    // Yol üstü hazırsa boş kalan hat, başını çevirince görünecek yanlara ve arkaya harcanır
+    if (cost > 14) this.side = 0; else if (busy < 6) { if (now - this.sT > 1500) { this.sT = now; this.side = (this.side + 1) % 4; } } else if (busy > 40) this.side = 0;
+    const g = this.side; if (g) { this.v.multiplyScalar(.12); yaw += [0, 1.5, Math.PI, -1.5][g]; } c.position.copy(m.pos).add(this.v); c.quaternion.setFromEuler(this.e.set(-.16, yaw, 0)); c.updateMatrixWorld(true);
+    c.aspect = 2; c.updateProjectionMatrix(); t.setCamera(c); const k2 = cost > 14 ? .36 : this.k; t.setResolution(c, h * k2 * 2, h * k2);
+  }
+}
