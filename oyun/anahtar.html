@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3B harita anahtarı nasıl alınır</title>
+<style>
+:root{--zemin:#f5f3ec;--yazi:#1b2329;--soluk:#566069;--cizgi:#d8d4c7;--kutu:#fffdf7;--vurgu:#8a5a00;--sari:#f2b632}
+@media(prefers-color-scheme:dark){:root{--zemin:#0f161b;--yazi:#f1efe8;--soluk:#a9b1b6;--cizgi:#2b353c;--kutu:#172026;--vurgu:#f2b632}}
+*{box-sizing:border-box}body{margin:0;background:var(--zemin);color:var(--yazi);font:18px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:48px 20px 80px}h1{font-size:34px;line-height:1.15;margin:0 0 12px;text-wrap:balance}h2{font-size:23px;line-height:1.3;margin:44px 0 10px}p{margin:0 0 14px}
+a{color:var(--vurgu)}.giris{color:var(--soluk)}ol{padding-left:26px;margin:0}li{margin:0 0 12px;padding-left:4px}ul{padding-left:22px;margin:0}
+.git{display:inline-block;margin:4px 0 10px;padding:11px 18px;border-radius:8px;background:var(--sari);color:#1b1503;font-weight:600;text-decoration:none}.git:focus-visible,a:focus-visible{outline:3px solid var(--vurgu);outline-offset:3px}
+.not{background:var(--kutu);border:1px solid var(--cizgi);border-radius:10px;padding:16px 18px;margin:22px 0}.not p:last-child{margin:0}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--cizgi);margin:16px 0 6px}figcaption{color:var(--soluk);font-size:15px}figure{margin:0}
+dt{font-weight:600;margin-top:18px}dd{margin:4px 0 0}
+</style></head>
+<body><main>
+<h1>3B harita anahtarı nasıl alınır</h1>
+<p class="giris">Oyun anahtarsız da çalışır, ama binalar düz görünür. Ücretsiz bir Cesium anahtarı alınca şehirler 3B olur. İşlem yaklaşık 5 dakika sürer ve bir kez yapılır.</p>
+
+<h2>1. Ücretsiz hesap aç</h2>
+<a class="git" href="https://ion.cesium.com/signup/" target="_blank" rel="noopener">Cesium kayıt sayfasını aç</a>
+<ol>
+<li>En kolayı <b>Google</b> düğmesine basıp Google hesabınla devam etmek.</li>
+<li>Google hesabı kullanmak istemezsen <b>Sign up with Email</b> kutusuna e-postanı yaz, <b>Next</b>'e bas ve ekrandaki adımları izle.</li>
+</ol>
+
+<h2>2. Anahtarı kopyala</h2>
+<a class="git" href="https://ion.cesium.com/tokens" target="_blank" rel="noopener">Access Tokens sayfasını aç</a>
+<ol>
+<li>Üst menüde <b>Access Tokens</b> bölümündesin. Hesabınla birlikte hazır gelen <b>Default Token</b> adlı bir anahtar görürsün.</li>
+<li>Yanındaki kopyalama simgesine bas. Anahtar, <code>eyJ</code> ile başlayan çok uzun bir yazıdır. Yeni anahtar oluşturman gerekmez.</li>
+</ol>
+
+<h2>3. Oyuna yapıştır</h2>
+<ol>
+<li>Oyunda ana ekrandan <b>Settings</b>'i aç.</li>
+<li><b>Map</b> altında <b>Google 3D (Cesium ion)</b> seçili olsun.</li>
+<li><b>Cesium ion access token</b> kutusuna tıkla, <b>Ctrl + V</b> ile yapıştır (Mac'te <b>Cmd + V</b>), sonra <b>Enter</b>'a bas.</li>
+<li><b>Done</b>'a bas ve uçuşa başla. Şehirler birkaç saniye içinde 3B görünür.</li>
+</ol>
+<figure><img src="./anahtar-ayar.png" alt="Oyunun Settings ekranı. Solda Map bölümünde Google 3D (Cesium ion) seçili, altında anahtarın yapıştırılacağı kutu var." width="900" height="506"><figcaption>Anahtarı soldaki kutuya yapıştır.</figcaption></figure>
+
+<div class="not"><p><b>Anahtarını kimseyle paylaşma.</b> Mesaja, sosyal medyaya ya da GitHub'a yazma. Herkes kendi anahtarını almalı.</p><p>Yanlışlıkla paylaştıysan Access Tokens sayfasında <b>Regenerate</b> düğmesine bas. Eski anahtar geçersiz olur, yenisini oyuna yapıştırırsın.</p></div>
+
+<h2>Olmazsa</h2>
+<dl>
+<dt>Binalar hâlâ düz</dt><dd>Anahtarın başında veya sonunda boşluk kalmadığına ve tamamını kopyaladığına bak. Sonra sayfayı <b>F5</b> ile yenile.</dd>
+<dt>Anahtar doğru ama harita gelmiyor</dt><dd>Cesium'da <b>Asset Depot</b> bölümünü aç, <b>Google Photorealistic 3D Tiles</b>'ı bul ve hesabına ekle. Sonra oyunu yenile.</dd>
+<dt>Uçtuğum yerde 3B bina yok</dt><dd>Google'ın 3B görüntüsü her şehirde yok. Pittsburgh, New York veya San Francisco'yu dene.</dd>
+<dt>Eskiden çalışıyordu, durdu</dt><dd>Ücretsiz hesapta aylık kullanım sınırı var (Google 3B harita için ayda 1.000 yükleme). Normal oynamada yeter. Güncel sınırlar <a href="https://cesium.com/pricing/" target="_blank" rel="noopener">Cesium'un fiyat sayfasında</a>.</dd>
+<dt>Başka bilgisayara geçtim</dt><dd>Anahtar yalnızca yapıştırdığın tarayıcıda durur. Yeni bilgisayarda aynı anahtarı tekrar yapıştır.</dd>
+</dl>
+<p style="margin-top:36px"><a href="./">Oyuna dön</a></p>
+</main></body></html>

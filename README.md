@@ -25,7 +25,9 @@ Oyunu kapatmak için siyah pencereyi kapat.
 
 ## Google 3B şehirler (isteğe bağlı)
 
-Oyun anahtar olmadan da çalışır, ama binalar düz görünür. 3B şehirler için herkes **kendi** ücretsiz anahtarını alır:
+Oyun anahtar olmadan da çalışır, ama binalar düz görünür. 3B şehirler için herkes **kendi** ücretsiz anahtarını alır. Adım adım anlatım: **[3B harita anahtarı nasıl alınır](https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/oyun/anahtar.html)**
+
+Kısaca:
 
 1. https://ion.cesium.com adresinde ücretsiz hesap aç.
 2. **Access Tokens** sayfasındaki anahtarı kopyala.

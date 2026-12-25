@@ -1,7 +1,7 @@
 import '@fontsource/barlow/400.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import '@fontsource/barlow-condensed/500.css'; import '@fontsource/barlow-condensed/600.css'; import './style.css';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { FDM } from './fdm.js'; import { PLANES, plane, setPlane } from './planes.js'; import { World, QUALITY } from './world.js'; import { Aircraft, Precip } from './aircraft.js'; import { Input } from './input.js'; import { Audio } from './audio.js'; import { UI } from './ui.js'; import { Damage } from './damage.js'; import { Wreck } from './wreck.js'; import { inWater } from './water.js';
-import { PRESETS, WindModel, fetchLive, windComponents } from './weather.js'; import { AIRPORTS, apPos, getRunway, nearestRunway, runwayMsl, runways, GND } from './airport.js'; import { Follow, Gates, buildRoute, pickRunway } from './route.js'; import { elevPoint } from './terrain.js';
+import { PRESETS, WindModel, fetchLive, windComponents } from './weather.js'; import { AIRPORTS, apPos, getRunway, nearestRunway, runwayMsl, runways, GND } from './airport.js'; import { Follow, Gates, buildRoute, pickRunway } from './route.js'; import { LOCAL, elevPoint } from './terrain.js';
 import { CITIES, HOME, IS_PIT, LANDMARKS, NEAR, RANGE, REGION, TZ, byId, distLL } from './region.js';
 import { U, FT, KT, R2D, D2R, MAGVAR, clamp, lerp, llToWorld, mslOf, worldToLL, wrap360, wrap180, yOfMsl, LAT0 } from './geo.js';
 import { getSunDirectionECEF } from '@takram/three-atmosphere';
@@ -13,9 +13,12 @@ const homeRw = () => getRunway(IS_PIT ? 'KAGC 28' : '') || (HOME ? runways.filte
 if (!IS_PIT && homeRw()) PRESETS.yan.windDir = wrap360(homeRw().hdg - 80);
 const store = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* boş */ } };
 const Q = new URLSearchParams(location.search);
+// Web sitesindeki oyunun başlangıç ayarları: yapımcının ayarları, anahtar hariç. Oyuncu değiştirince kendi seçimi saklanır.
+const WEB = { v: 1, set: { map: 'ion', quality: 'medium', res: 'net', trees: 'on', turb: 'real', clouds: 'on', tags: 'on', assist: 'off', damage: 'off', gates: 'on', ahead: 'on', vol: { master: .77, music: 0, engine: .8 }, plane: 'b738' }, opt: { mode: 'route', wx: 'parcali', rw: 'KAOO 03', time: 'dogus', season: 'yaz', plan: { dep: 'KPIT', arr: 'KDUJ', alt: 5500, layer: 'uydu', pt: null } } };
 class App {
   constructor() {
     this.set = store('ucnehir.set', { map: 'ion', key: {}, quality: 'medium', res: 'auto', trees: 'on', turb: 'real', clouds: 'on', tags: 'on', assist: 'on', damage: 'on', gates: 'on', ahead: 'on', vol: { master: .8, music: .55, engine: .8 } }); this.opt = store('ucnehir.opt', { mode: 'free', wx: 'live', rw: homeRw()?.id, time: 'now', season: 'auto' });
+    if (!LOCAL && this.set.web !== WEB.v) { this.set = { ...this.set, ...WEB.set, web: WEB.v }; this.opt = { ...this.opt, ...WEB.opt }; this.save(); }
     for (const k of ['quality', 'map', 'clouds']) if (Q.get(k)) this.set[k] = Q.get(k);
     this.state = 'boot'; this.cam = 'cockpit'; this.hudMode = 'full'; this.cq = new Quaternion(); this.cp = new Vector3(); this.wind = new WindModel(); this.head = new Vector3(); this.ft = 16; this.stat = {}; this.tourOk = TOUR.length > 1;
   }
