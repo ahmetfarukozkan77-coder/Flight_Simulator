@@ -6,7 +6,11 @@ Tarayıcıda çalışan uçuş simülatörü: Cessna 172P, Cessna 182S ve Boeing
 
 ## Oynamak için
 
-Bilgisayar gerekir. Chrome veya Edge önerilir. Telefonda oynanmaz.
+**https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/** adresini bilgisayarda Chrome veya Edge ile aç. Bir şey kurmak gerekmez. Telefonda oynanmaz.
+
+İlk açılış oyunu indirdiği için biraz sürebilir.
+
+### Kendi bilgisayarından çalıştırmak (isteğe bağlı)
 
 1. https://nodejs.org adresinden Node.js'i (LTS) indir ve kur. Bir kez yapılır.
 2. Bu sayfada yeşil **Code** düğmesine, sonra **Download ZIP**'e bas.
@@ -38,7 +42,7 @@ Yavaş çalışırsa laptopu prize tak ve **Settings > Graphics quality > Low** 
 ## Güvenlik ve gizlilik
 
 - Hesap, şifre ya da ödeme istemez. Reklam ve takip kodu yoktur.
-- `server.mjs` yalnızca senin bilgisayarından erişilebilen küçük bir sunucudur (`127.0.0.1`). Dışarıdan bağlanılamaz.
+- Kendi bilgisayarından çalıştırırsan, `server.mjs` yalnızca senin bilgisayarından erişilebilen küçük bir sunucudur (`127.0.0.1`). Dışarıdan bağlanılamaz.
 - İnternetten yalnızca harita, yükseklik, kıyı ve hava durumu verisi alır (Google/Cesium, USGS, AWS, EOX, NOAA/NWS).
 - Ayarlar tarayıcında, indirilen yedek harita parçaları `onbellek` klasöründe durur. İkisi de silinebilir.
 
@@ -56,6 +60,10 @@ GPL 2.0 veya sonrası, bkz. [LICENSE](LICENSE). Başkalarının modelleri, sesle
 ---
 
 ## English
+
+**Play in your browser:** https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/ (computer only, Chrome or Edge, nothing to install)
+
+To run it locally instead:
 
 1. Install Node.js (LTS) from https://nodejs.org.
 2. **Code > Download ZIP**, then extract the ZIP.
