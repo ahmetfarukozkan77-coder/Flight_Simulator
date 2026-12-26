@@ -9,6 +9,7 @@ import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, TileCompressionPlugin, Tile
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld } from './geo.js';
+import { MOB } from './mob.js';
 import { AIRPORTS, Airports, GND, apPos, runwayMsl } from './airport.js';
 import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
 import { WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
@@ -88,6 +89,7 @@ export const QUALITY = {
   high: { name: 'High', scale: .95, cap: 2, err: 8, shadow: 2048, tq: 1.4, ss: 1, bloom: true },
   ultra: { name: 'Ultra', scale: 1.15, cap: 2, err: 5, shadow: 4096, tq: 1.6, ss: 1, bloom: true },
 };
+if (MOB) { Object.assign(QUALITY.low, { scale: .6, cap: 1.5, err: 28, shadow: 512, tq: .5 }); Object.assign(QUALITY.medium, { scale: .67, cap: 2, err: 18, shadow: 1024, tq: .7, bloom: false }); Object.assign(QUALITY.high, { scale: .8, cap: 2, err: 13, shadow: 1024, tq: .9 }); delete QUALITY.ultra; }
 export class World {
   constructor(canvas, q) {
     this.canvas = canvas; this.q = QUALITY[q]; this.qName = q;
@@ -147,11 +149,11 @@ export class World {
     if (kind === 'google' || kind === 'ion') {
       const t = this.tiles = new TilesRenderer();
       t.registerPlugin(kind === 'ion' ? new CesiumIonAuthPlugin({ apiToken: key, assetId: '2275207', autoRefreshToken: true }) : new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
-      t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit((navigator.hardwareConcurrency || 4) >= 8 ? 6 : 4) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); t.registerPlugin(new UnloadTilesPlugin({ delay: 6000 }));
+      t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : (navigator.hardwareConcurrency || 4) >= 8 ? 6 : 4) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000 }));
       const fp = new TileFlatteningPlugin(); t.registerPlugin(fp);
       this.airports.flat.forEach((m) => { const c = m.clone(); c.applyMatrix4(worldToECEF); c.updateMatrixWorld(true); fp.addShape(c, U.clone().negate(), { threshold: Infinity, thresholdMode: 'flatten' }); });
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
-      t.errorTarget = this.q.err; { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 1.6e9 : 1.2e9; t.lruCache.minBytesSize = big ? 1.2e9 : 9e8; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
+      t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 1.6e9 : 1.2e9; t.lruCache.minBytesSize = big ? 1.2e9 : 9e8; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
       this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
       this.scene.add(t.group);
     } else { this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }

@@ -6,9 +6,17 @@ Tarayıcıda çalışan uçuş simülatörü: Cessna 172P, Cessna 182S ve Boeing
 
 ## Oynamak için
 
-**https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/** adresini bilgisayarda Chrome veya Edge ile aç. Bir şey kurmak gerekmez. Telefonda oynanmaz.
+**https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/** adresini aç. Bir şey kurmak gerekmez. Bilgisayarda Chrome veya Edge önerilir.
 
 İlk açılış oyunu indirdiği için biraz sürebilir.
+
+### Telefonda
+
+1. iPhone'da linki **Safari** ile aç. **Paylaş** düğmesine, sonra **Ana Ekrana Ekle**'ye bas. (Paylaş görünmüyorsa önce adres çubuğunun yanındaki üç noktaya dokun.) Android'de Chrome menüsünden **Ana ekrana ekle**'yi seç.
+2. Ana ekrandaki **Flight Sim** simgesinden aç ve telefonu yan çevir.
+3. Hareket sensörü izni sorulursa **İzin Ver** de.
+
+Telefonu eğerek uçarsın. Solda gaz kolu, park freni ve fren, altta dümen, sağda kamera, flap ve trim var. Boeing'de iniş takımı ve hız freni de çıkar. **Center** düğmesi, telefonu o an tuttuğun açıyı düz uçuş kabul eder. İstersen **Settings > Steering > Touch stick** ile ekrandaki kolu kullan.
 
 ### Kendi bilgisayarından çalıştırmak (isteğe bağlı)
 
@@ -63,7 +71,7 @@ GPL 2.0 veya sonrası, bkz. [LICENSE](LICENSE). Başkalarının modelleri, sesle
 
 ## English
 
-**Play in your browser:** https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/ (computer only, Chrome or Edge, nothing to install)
+**Play in your browser:** https://ahmetfarukozkan77-coder.github.io/Flight_Simulator/ (nothing to install; on a phone, add it to your Home Screen and fly by tilting)
 
 To run it locally instead:
 

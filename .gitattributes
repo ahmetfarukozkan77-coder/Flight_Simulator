@@ -7,3 +7,5 @@
 *.wav binary
 *.woff2 binary
 *.png binary
+*.mp3 binary
+*.webmanifest text eol=lf

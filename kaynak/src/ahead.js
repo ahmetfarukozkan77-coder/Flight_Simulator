@@ -2,9 +2,10 @@
 // Diske kayıt yapılmaz; parçalar oturum boyunca bellekte durur. Ekranda görünen parçalar her zaman önce iner.
 import { Euler, PerspectiveCamera, Vector3 } from 'three';
 import { clamp } from './geo.js';
+import { MOB } from './mob.js';
 export class Ahead {
   constructor(tiles) {
-    this.t = tiles; this.cam = new PerspectiveCamera(70, 2, 5, 60000); this.on = false; this.side = 0; this.sT = 0; this.v = new Vector3(); this.e = new Euler(0, 0, 0, 'YXZ'); this.k = .5;
+    this.t = tiles; this.cam = new PerspectiveCamera(70, 2, 5, 60000); this.on = false; this.side = 0; this.sT = 0; this.v = new Vector3(); this.e = new Euler(0, 0, 0, 'YXZ'); this.k = MOB ? .34 : .5;
     const base = tiles.calculateTileViewError.bind(tiles);
     // Karo yalnızca ön kamera için gerekiyorsa indirme ve açma kuyruğunda arkaya geçer (büyük sayı önce iner)
     tiles.calculateTileViewError = (tile, out) => {

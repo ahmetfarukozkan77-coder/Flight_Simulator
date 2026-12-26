@@ -5,6 +5,7 @@ import { D2R, FT, R2D, clamp, llToWorld, worldToLL, wrap360 } from './geo.js';
 import { USGS, S2, elevPoint, tileUS } from './terrain.js';
 import { buildRoute, pickRunway, safeCruise } from './route.js';
 import { PRESETS } from './weather.js';
+import { MOB } from './mob.js';
 import { CITIES, HOME, IS_PIT, LANDMARKS, RANGE, REGION, WORLD, byId, distLL } from './region.js';
 const T = 256, lx = (l) => (l + 180) / 360 * T, ly = (p) => (1 - Math.asinh(Math.tan(p * D2R)) / Math.PI) / 2 * T, xl = (x) => x / T * 360 - 180, yl = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / T))) * R2D;
 const NM = 'https://basemap.nationalmap.gov/arcgis/rest/services/', usgs = USGS;
@@ -26,7 +27,7 @@ export class MapView {
   }
   me() { return worldToLL(this.app.S.pos); }
   size() { const r = this.c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.dpr = d; this.c.width = Math.round(r.width * d); this.c.height = Math.round(r.height * d); this.paint(); }
-  get off() { return this.w > 820 ? 190 : 0; }                        // soldaki panel payı
+  get off() { return this.w > 820 || (MOB && this.w > this.h) ? (MOB ? 170 : 190) : 0; }                        // soldaki panel payı
   sc() { return 2 ** this.z; }
   toS(lat, lon) { const s = this.sc(); return [(lx(lon) - this.x) * s + this.w / 2 + this.off, (ly(lat) - this.y) * s + this.h / 2]; }
   toLL(px, py) { const s = this.sc(); return { lon: xl(this.x + (px - this.w / 2 - this.off) / s), lat: yl(this.y + (py - this.h / 2) / s) }; }
@@ -45,9 +46,9 @@ export class MapView {
   ends() { const P = this.plan, a = P.dep ? byId.get(P.dep.split(' ')[0]) : P.pt || (this.live ? this.me() : null), b = P.arr && byId.get(P.arr.split(' ')[0]); return a && b ? [a, b] : []; }
   go(lat, lon, z = 10.4) { this.x = lx(lon); this.y = ly(lat); this.z = z; this.lim(); }
   bind() {
-    const c = this.c; let d = null; c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); d = { x: e.clientX, y: e.clientY, m: 0 }; };
-    c.onpointermove = (e) => { if (d) { const dx = e.clientX - d.x, dy = e.clientY - d.y; d.m += Math.abs(dx) + Math.abs(dy); d.x = e.clientX; d.y = e.clientY; if (d.m > 5) this.pan(dx, dy); } else { const h = this.near(e.offsetX, e.offsetY); if (h !== this.hov) { this.hov = h; c.style.cursor = h ? 'pointer' : ''; this.paint(); } } };
-    c.onpointerup = (e) => { if (d && d.m <= 5) this.pick(e.offsetX, e.offsetY); d = null; }; c.onpointercancel = () => { d = null; }; c.onwheel = (e) => { e.preventDefault(); this.zoom(clamp(-e.deltaY / 300, -.6, .6), e.offsetX, e.offsetY); };
+    const c = this.c; let d = null; const F = new Map(), gap = () => { const [a, b] = [...F.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }; let g0 = null; c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.offsetX, e.offsetY]); if (F.size === 2) { g0 = gap(); d = null; return; } if (F.size > 1) return; d = { x: e.clientX, y: e.clientY, m: 0 }; };
+    c.onpointermove = (e) => { if (F.has(e.pointerId)) F.set(e.pointerId, [e.offsetX, e.offsetY]); if (F.size === 2 && g0) { const g = gap(); this.pan(g[1] - g0[1], g[2] - g0[2]); if (g0[0] > 10 && g[0] > 10) this.zoom(Math.log2(g[0] / g0[0]), g[1], g[2]); g0 = g; return; } if (d) { const dx = e.clientX - d.x, dy = e.clientY - d.y; d.m += Math.abs(dx) + Math.abs(dy); d.x = e.clientX; d.y = e.clientY; if (d.m > 5) this.pan(dx, dy); } else { const h = this.near(e.offsetX, e.offsetY); if (h !== this.hov) { this.hov = h; c.style.cursor = h ? 'pointer' : ''; this.paint(); } } };
+    c.onpointerup = (e) => { F.delete(e.pointerId); if (F.size < 2) g0 = null; if (d && d.m <= 5) this.pick(e.offsetX, e.offsetY); d = null; }; c.onpointercancel = (e) => { F.delete(e.pointerId); g0 = null; d = null; }; c.onwheel = (e) => { e.preventDefault(); this.zoom(clamp(-e.deltaY / 300, -.6, .6), e.offsetX, e.offsetY); };
     this.root.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b && !b.disabled) { this.app.audio.once('click', .25); this.act(b.dataset.m, b.dataset.v, b); } }); this.root.addEventListener('input', (e) => { if (e.target.id === 'm-hd') { this.pt.hdg = wrap360(+e.target.value); this.pt.man = true; this.hdText(); this.paint(); } });
   }
   near(px, py) { let b = null, bd = 20; for (const a of this.vis) { const [x, y] = this.toS(a.lat, a.lon), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; b = a; } } return b; }
@@ -71,7 +72,7 @@ export class MapView {
   }
   hdText() { const e = this.root.querySelector('#m-ht'), h = this.pt.hdg; if (e) e.textContent = `Heading ${String(Math.round(h) || 360).padStart(3, '0')}° (${dirs[Math.round(h / 45) % 8]})`; }
   show() { this.pop.hidden = false; this.place(); this.paint(); if (this.app.input.padSeen) this.pop.querySelector('.btn')?.focus(); }
-  place() { if (this.pop.hidden || !this.at) return; const [x, y] = this.toS(this.at.lat, this.at.lon), w = this.pop.offsetWidth, h = this.pop.offsetHeight, L = this.w > 820 ? 392 : 8; let px = x + 20, py = y - h / 2; if (px + w > this.w - 8) px = x - w - 20; this.pop.style.left = clamp(px, L, Math.max(L, this.w - w - 8)) + 'px'; this.pop.style.top = clamp(py, 8, Math.max(8, this.h - h - 8)) + 'px'; }
+  place() { if (this.pop.hidden || !this.at) return; const [x, y] = this.toS(this.at.lat, this.at.lon), w = this.pop.offsetWidth, h = this.pop.offsetHeight, L = this.off ? this.off * 2 + 12 : 8; let px = x + 20, py = y - h / 2; if (px + w > this.w - 8) px = x - w - 20; this.pop.style.left = clamp(px, L, Math.max(L, this.w - w - 8)) + 'px'; this.pop.style.top = clamp(py, 8, Math.max(8, this.h - h - 8)) + 'px'; }
   save() { if (!this.need().in && !this.live) return; if (this.live) this.app.opt.plan = { ...this.app.opt.plan, arr: this.need().in ? this.plan.arr : null, alt: this.plan.alt, layer: this.plan.layer }; else this.app.opt.plan = { ...this.plan }; this.app.save(); }
   act(m, v, b) {
     const P = this.plan, a = this.app, o = a.opt; if (m === 'dep') { P.dep = this.at.id; P.pt = null; if (P.arr?.split(' ')[0] === P.dep && !P.arr2) P.arr = null; this.close(); } else if (m === 'arr') { P.arr = this.at.id; this.close(); } else if (m === 'agl') { this.pt.agl = P.agl = +v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); this.save(); return; }
@@ -85,7 +86,7 @@ export class MapView {
   panel() {
     const P = this.plan, a = this.app, w = a.weather(), h = this.toward(), nd = this.need(), leg = (k, sel, t) => { if (!sel) return ''; const ap = sel.split(' ')[0], A = byId.get(ap), here = LOCAL(ap) && nd.in, R = here ? runways.filter((r) => r.ap === ap) : A.rw.flatMap((q) => [q[1], q[5]]).map((n) => ({ id: ap + ' ' + n, name: n })), au = here ? pickRunway(ap, w, h) : null; return `<div class="leg"><span class="lb">${t}</span><b>${ap} <i>${A.name}</i></b><div class="seg">${[[ap, au ? `Automatic (${au.name})` : 'Automatic'], ...R.map((r) => [r.id, r.name])].map(([v, n]) => `<button data-m="${k}" data-v="${v}" aria-pressed="${v === sel}">${n}</button>`).join('')}</div></div>`; };
     const dep = this.live ? '<div class="leg"><span class="lb">Departure</span><b>Your current position</b></div>' : P.dep ? leg('rwd', P.dep, 'Departure') : !P.pt ? '<div class="leg"><span class="lb">Departure</span><b class="no">Not set</b></div>' : `<div class="leg"><span class="lb">Departure</span><b>In the air, ${nf(P.pt.agl)} ft up</b><button class="lnk" data-m="nodep">Take off from a runway</button></div>`;
-    const arr = P.arr ? leg('rwa', P.arr, 'Arrival') + `<div class="mlk"><button class="lnk" data-m="noarr">Remove arrival</button>${this.live || !P.dep ? '' : '<button class="lnk" data-m="swap">Swap</button>'}</div><div><span class="lb">Cruise altitude</span><div class="seg">${this.alts().map((v) => `<button data-m="alt" data-v="${v}" aria-pressed="${v === P.alt}">${nf(v)} ft</button>`).join('')}</div></div>` : `<div class="leg"><span class="lb">Arrival</span><b class="no">Not set</b><p class="note">Click any airport in the world on the map. Click an empty spot to start in the air there.</p></div>`;
+    const arr = P.arr ? leg('rwa', P.arr, 'Arrival') + `<div class="mlk"><button class="lnk" data-m="noarr">Remove arrival</button>${this.live || !P.dep ? '' : '<button class="lnk" data-m="swap">Swap</button>'}</div><div><span class="lb">Cruise altitude</span><div class="seg">${this.alts().map((v) => `<button data-m="alt" data-v="${v}" aria-pressed="${v === P.alt}">${nf(v)} ft</button>`).join('')}</div></div>` : `<div class="leg"><span class="lb">Arrival</span><b class="no">Not set</b><p class="note">${MOB ? 'Tap' : 'Click'} any airport in the world on the map. ${MOB ? 'Tap' : 'Click'} an empty spot to start in the air there.</p></div>`;
     const cy = this.live ? '' : `<div class="cyc">${Object.entries(a.ui.cycles()).map(([k, c]) => `<button data-m="cyc" data-v="${k}"><span>${c.t}</span>${c.o[a.opt[k]] || Object.values(c.o)[0]}</button>`).join('')}</div>`;
     this.root.querySelector('.mp').innerHTML = `<h2>${this.live ? 'Map' : 'Flight plan'}</h2>${dep}${arr}<p class="sum num"></p>${cy}<div class="row"><button class="btn" data-a="${this.live ? 'pause' : 'menu'}">Back</button><button class="btn go" data-m="go"${nd.far || (this.live ? !P.arr || !nd.in : !P.dep && !P.pt) ? ' disabled' : ''}>${this.live ? 'Apply route' : 'Fly'}</button></div>`;
   }
@@ -96,7 +97,7 @@ export class MapView {
   paint() { if (this.raf || this.dead) return; this.raf = requestAnimationFrame(() => { this.raf = 0; if (!this.dead) this.draw(); }); }
   tile(z, x, y) {
     const n = 2 ** z; if (x < 0 || y < 0 || x >= n || y >= n) return null; const L = this.plan.layer, k = `${L}/${z}/${x}/${y}`; let i = this.img.get(k);
-    if (!i) { const u = LAYERS[L][1](z, x, y); i = new Image(); let q = 0; i.onload = () => this.paint(); i.onerror = () => { if (++q < u.length) i.src = u[q]; else { i.bad = true; this.miss = (this.miss || 0) + 1; this.paint(); } }; if (u.length) i.src = u[0]; else i.bad = true; this.img.set(k, i); if (this.img.size > 900) this.img.delete(this.img.keys().next().value); }
+    if (!i) { const u = LAYERS[L][1](z, x, y); i = new Image(); let q = 0; i.onload = () => this.paint(); i.onerror = () => { if (++q < u.length) i.src = u[q]; else { i.bad = true; this.miss = (this.miss || 0) + 1; this.paint(); } }; if (u.length) i.src = u[0]; else i.bad = true; this.img.set(k, i); if (this.img.size > (MOB ? 220 : 900)) this.img.delete(this.img.keys().next().value); }
     return i.complete && i.naturalWidth ? i : null;
   }
   draw() {

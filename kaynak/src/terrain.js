@@ -64,7 +64,8 @@ export class FallbackTerrain {
   }
   kids(n) { return n.k ??= [0, 1, 2, 3].map((i) => this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1), n)); }
   request(n, pr) { if (n.state) return; n.state = 1; n.pr = pr; this.queue.push(n); }
-  pump() { if (this.active >= 8 || !this.queue.length) return; this.queue.sort((a, b) => a.pr - b.pr); while (this.active < 8 && this.queue.length) { const n = this.queue.shift(); this.active++; this.build(n).then(() => { this.loaded++; n.state = 2; }, () => { this.failed++; n.state = 0; n.retry = performance.now() + 4000; }).finally(() => { this.active--; }); } }
+  // İnternet yoksa art arda denemek yerine giderek uzayan aralar verilir
+  pump() { if (this.active >= 8 || !this.queue.length || performance.now() < (this.hold || 0)) return; this.queue.sort((a, b) => a.pr - b.pr); while (this.active < 8 && this.queue.length) { const n = this.queue.shift(); this.active++; this.build(n).then(() => { this.loaded++; this.bad = 0; n.state = 2; }, () => { this.failed++; n.state = 0; n.retry = performance.now() + 4000; if ((this.bad = (this.bad || 0) + 1) > 8) this.hold = performance.now() + Math.min(15000, 1000 * 1.5 ** (this.bad - 8)); }).finally(() => { this.active--; }); } }
   async build(n) {
     const { z, x, y } = n, need = [], ZE = Math.min(13, z + 1);
     const ex0 = Math.floor(x * 2 ** (ZE - z)), ex1 = Math.floor((x + 1) * 2 ** (ZE - z) - 1e-9 + (z >= ZE ? .02 : 0)), ey0 = Math.floor(y * 2 ** (ZE - z)), ey1 = Math.floor((y + 1) * 2 ** (ZE - z) - 1e-9 + (z >= ZE ? .02 : 0));
