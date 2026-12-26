@@ -177,8 +177,13 @@ class App {
   }
   gpuBegin() { const gl = this.gl2 ||= this.world.renderer.getContext(); this.gx ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') || false; if (!this.gx || this.gq || (this.fc || 0) % 8) return null; this.gq = gl.createQuery(); gl.beginQuery(this.gx.TIME_ELAPSED_EXT, this.gq); return this.gq; }
   gpuTick() { const gl = this.gl2, q = this.gq; if (!q || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return; const ok = !gl.getParameter(this.gx.GPU_DISJOINT_EXT), v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); this.gq = null; if (ok && v > .2 && v < 500) this.gms = this.gms ? lerp(this.gms, v, .25) : v; }
+  // Kare süreleri zıplayınca uçak hızlanıp yavaşlıyor gibi görünür. Süre yumuşatılır, fark sonraki karelere yayılır; toplam zaman gerçek kalır.
+  even(raw) {
+    if (raw > 400 || !this.sdt) { this.sdt ||= 20; this.debt = 0; return this.sdt / 1000; }
+    this.sdt = Math.min(100, this.sdt + (raw - this.sdt) * .12); this.debt = clamp(this.debt + raw - this.sdt, -120, 250); const c = clamp(this.debt * .06, -this.sdt * .15, this.sdt * .15); this.debt -= c; return clamp(this.sdt + c, 1, 100) / 1000;
+  }
   loop(t) {
-    requestAnimationFrame((x) => this.loop(x)); const raw = t - this.last; this.last = t; const dt = clamp(raw / 1000, .001, .1); if (document.hidden) return; this.input.poll(dt, this.state); if (this.ui.mapv) return; this.ft = lerp(this.ft, clamp(raw, 4, 200), .04); this.gpuTick(); this.adT = (this.adT || 0) + dt;
+    requestAnimationFrame((x) => this.loop(x)); const raw = t - this.last; this.last = t; if (document.hidden) return; const dt = this.even(raw); this.input.poll(dt, this.state); if (this.ui.mapv) return; this.ft = lerp(this.ft, clamp(raw, 4, 200), .04); this.world.ft = this.ft; this.world.pace(raw); this.gpuTick(); this.adT = (this.adT || 0) + dt;
     if (this.adT > 3 && this.state !== 'pause' && this.set.res === 'auto') { this.adT = 0; const d = this.world.dyn || 1; let n = d; const g = this.gms; if (g ? g > 22 && this.ft > 21 : this.ft > 45) n = Math.max(.45, d - .1); else if (g ? g < 11 : this.ft < 21) n = Math.min(1.25, d + .05); if (n !== d) { this.world.dyn = n; this.resize(); } }
     if (this.state === 'pause' && this.fc % 3) { this.fc++; return; } const q = this.gpuBegin(); this.frame(dt); if (q) this.gl2.endQuery(this.gx.TIME_ELAPSED_EXT);
   }

@@ -152,7 +152,7 @@ export class World {
       this.airports.flat.forEach((m) => { const c = m.clone(); c.applyMatrix4(worldToECEF); c.updateMatrixWorld(true); fp.addShape(c, U.clone().negate(), { threshold: Infinity, thresholdMode: 'flatten' }); });
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
       t.errorTarget = this.q.err; { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 1.6e9 : 1.2e9; t.lruCache.minBytesSize = big ? 1.2e9 : 9e8; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
-      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); t.addEventListener('load-model', ({ scene }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
+      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
       this.scene.add(t.group);
     } else { this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
   }
@@ -222,13 +222,21 @@ export class World {
     const t = new DataTexture(d, w, h, RGBAFormat, FloatType); t.mapping = EquirectangularReflectionMapping; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; this.pm ||= new PMREMGenerator(this.renderer); const o = this.env; this.env = this.pm.fromEquirectangular(t); this.near.environment = this.env.texture; o?.dispose(); t.dispose();
   }
   // Karo taraması işlemciyi yorar; her karede değil, bakış belirgin değişince ya da ~50 ms'de bir yapılır. Tarama açısı biraz geniştir, kenarda boşluk kalmaz.
+  // Her karede yalnızca birkaç harita parçası açılır. Kare uzarsa sayı düşer, akıcıysa yavaşça artar; uçuş takılmaz.
+  pace(raw) {
+    const t = this.tiles; if (!t) return; const q = t.parseQueue; if (!q.paced) { q.paced = true; q.left = 0; this.rate = 1.5; const run = q.tryRunJobs.bind(q); q.tryRunJobs = () => { if (q.free) { q.maxJobs = 28; return run(); } const n = Math.floor(q.left); if (n < 1 || !q.items.length) return; const b = q.items.length; q.maxJobs = Math.min(20, q.currJobs + n); run(); q.left -= b - q.items.length; }; }
+    q.free = !!this.settling; const med = this.med = this.med ? lerp(this.med, clamp(raw, 5, 120), .03) : raw, top = q.items.length ? q.items[q.items.length - 1].priority : 0;
+    // Alt sınır saniyeye göredir: görünen yer için 42, ilerisi için 30 parça; yavaş bilgisayarda karede en çok 1,5
+    const lo = clamp(med * (top === 2 ? .03 : .042), .4, 1.5); if (raw > med + 20) this.rate = Math.max(lo, this.rate * .8); else this.rate = clamp(this.rate + .02, lo, Math.max(lo, 2)); q.left = Math.min(q.left + this.rate, 4); if (q.items.length) q.scheduleJobRun();
+    // Dokular ekran kartına, parçalar topluca görünmeden önce azar azar gönderilir
+    const U = this.upq; for (let i = 0; U && U.length && i < (this.settling ? 12 : 2); i++) { const [tile, m] = U.shift(); if (tile.internal?.loadingState === 4 && m.map?.image) this.renderer.initTexture(m.map); }
+  }
   tileStep(cam) {
     const t = this.tiles, c = this.tcam, now = performance.now(), q = this.tq, cu = this.tCost || 0;
     // Yavaş bilgisayarda tarama seyrekleşir, işlemci uçuşa ve harita açmaya kalır
-    if (q && this.mapReady && (now - q.t < cu * 2.5 || ((now - q.t < Math.max(50, cu * 4) || !q.n++) && q.q.angleTo(cam.quaternion) < .02 && Math.abs(q.f - cam.fov) < .3 && q.p.distanceToSquared(cam.position) < 400))) return;
-    { const n = t.parseQueue.items.length; t.parseQueue.maxJobs = this.settling ? 28 : n > 120 ? 20 : n > 30 ? 14 : 8; }
+    if (q && this.mapReady && (now - q.t < cu * 3 || ((now - q.t < Math.max(50, cu * 6) || !q.n++) && q.q.angleTo(cam.quaternion) < .02 && Math.abs(q.f - cam.fov) < .3 && q.p.distanceToSquared(cam.position) < 1600))) return;
     this.tq = { n: 0, t: now, q: cam.quaternion.clone(), p: cam.position.clone(), f: cam.fov }; const f = Math.min(120, cam.fov + 4 + Math.min(5, cu * .12)), m = Math.tan(f * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); c.position.copy(cam.position); c.quaternion.copy(cam.quaternion); c.fov = f; c.aspect = cam.aspect; c.near = cam.near; c.far = cam.far; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
-    t.setCamera(c); t.errorTarget = this.q.err * (this.scale < .55 ? 1.25 : 1); const k = Math.max(.8, Math.min(1, this.scale)) * m; t.setResolution(c, this.w * this.pr * k, this.h * this.pr * k); this.ahead.update(this.aheadWanted === false ? null : this.motion, cam, this.w * this.pr, this.h * this.pr, cu); const b = performance.now();
+    t.setCamera(c); t.errorTarget = this.q.err * (this.scale < .55 ? 1.25 : 1); const k = Math.max(.8, Math.min(1, this.scale)) * m; t.setResolution(c, this.w * this.pr * k, this.h * this.pr * k); this.ahead.update(this.aheadWanted === false ? null : this.motion, cam, this.w * this.pr, this.h * this.pr, cu, this.ft); const b = performance.now();
     // Ufka yakın karolar çok yatık görünür; uzakta daha az ayrıntı istenir. Yüksekten bakınca bu sınır uzaklaşır.
     t.errorFalloff = t.errorTarget * 1.25; t.errorFalloffDensity = 1 / Math.max(11000, 4.5 * (mslOf(cam.position) - (this.gh.msl || 0))); t.update(); this.ahead.stale(); this.tCost = lerp(cu, performance.now() - b, .15);
   }
