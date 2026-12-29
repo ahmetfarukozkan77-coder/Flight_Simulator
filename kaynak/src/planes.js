@@ -2,11 +2,12 @@
 import A172 from './anims.json';
 import A182 from './anims182.json';
 import A738 from './anims738.json';
+import A16 from './anims16.json';
 const T = (L) => (h) => { for (let i = 0; i < L.length - 1; i++) if (h <= L[i + 1][0]) return L[i][1] + (L[i + 1][1] - L[i][1]) * Math.max(0, (h - L[i][0]) / (L[i + 1][0] - L[i][0])); return L[L.length - 1][1]; };
 export const PLANES = {
   c172: {
     id: 'c172', name: 'Cessna 172P', short: '172', tag: 'Trainer', text: 'Calm and forgiving. The best one to learn in.', spec: [['Engine', '160 hp'], ['Top speed', '123 kt'], ['Climb rate', '700 ft/min'], ['Prop', 'Fixed pitch']],
-    dir: './models/', anim: A172, fdm: 'c172p', files: null, vrp: [34, 0, 35.75], pitch: -3, z: 0, icAgl: 3.6, icTheta: 4.2, sit: 3.4, fuel: 100, rig: .05, fi: false,
+    dir: './models/', anim: A172, fdm: 'c172p', files: null, vrp: [34, 0, 35.75], pitch: -3, z: 0, icAgl: 3.6, icTheta: 4.2, sit: 3.4, aStall: 12.7, fuel: 100, rig: .05, fi: false,
     // Yoğunluk irtifasına göre en iyi karışım (FlightGear c172p tablosundan)
     mix: T([[0, .75], [3000, .7], [6000, .5], [9000, .35], [12000, .3], [15000, .25]]),
     flaps: [0, 1 / 3, 2 / 3, 1], flapT: ['0°', '10°', '20°', '30°'], vfe: (f) => f > .4 ? 85 : 110,
@@ -22,7 +23,7 @@ export const PLANES = {
   },
   c182: {
     id: 'c182', name: 'Cessna 182S', short: '182', tag: 'Powerful tourer', text: 'Heavier and faster. You set propeller RPM with its own lever.', spec: [['Engine', '230 hp'], ['Top speed', '145 kt'], ['Climb rate', '925 ft/min'], ['Prop', 'Constant speed']],
-    dir: './models/c182/', anim: A182, fdm: 'c182s', files: { 'aircraft/c182s/c182s.xml': 'c182s.xml', 'engine/engIO540AB1A5.xml': 'engIO540AB1A5.xml', 'engine/prop_79in3v.xml': 'prop_79in3v.xml' }, vrp: [0, 0, 0], pitch: 0, z: -.03, icAgl: 4.1, icTheta: 5.6, sit: 3.97, fuel: 200, rig: .02, fi: true, cs: true, spin: true,
+    dir: './models/c182/', anim: A182, fdm: 'c182s', files: { 'aircraft/c182s/c182s.xml': 'c182s.xml', 'engine/engIO540AB1A5.xml': 'engIO540AB1A5.xml', 'engine/prop_79in3v.xml': 'prop_79in3v.xml' }, vrp: [0, 0, 0], pitch: 0, z: -.03, icAgl: 4.1, icTheta: 5.6, sit: 3.97, aStall: 12.7, fuel: 200, rig: .02, fi: true, cs: true, spin: true,
     mix: T([[0, 1], [3000, .97], [6000, .87], [9000, .78], [12000, .7], [15000, .62], [18000, .55]]),
     flaps: [0, .26315, .526315, 1], flapT: ['0°', '10°', '20°', 'Full'], vfe: (f) => f > .6 ? 100 : f > .3 ? 120 : 140,
     v: { rot: 55, climb: '80–85', app: 65, vne: 175, fly: 115, thr: .68, trim: .11, fin: 75, finThr: .4, finFlap: .526315, finTrim: -.05, toTrim: 0, final: 80, turb: '90–110' }, rpmMax: 2400,
@@ -49,7 +50,25 @@ export const PLANES = {
     scr: { l: [4.2, -17.4, .5], r: [4.2, 17.4, .5], t: [11.2, 0, -.8], n: [-17, 0, -1.1], b: [-1, 0, -1.5], bl: [-3.2, -5.13, -2.2], br: [-3.2, 5.13, -2.2] }, lim: { g: 2.9, gBreak: 4.1, gNeg: -1.2, gNegBreak: -2.1, vne: 345, vBreak: 410 },
     snd: { max: 100, hp: 24000 },
   },
+  // fj: tek motorlu, elektronik kumandalı savaş uçağı. Flap ve trim kendiliğinden çalışır, gazın son %20'si art yakıcıdır.
+  f16: {
+    id: 'f16', name: 'F-16C', short: 'F-16', tag: 'Fighter jet', text: 'Fast and very agile. The computer handles flaps and trim. No weapons.', spec: [['Engine', '29,000 lbf'], ['Top speed', 'Mach 2'], ['Limit', '9 G'], ['Runway', '4,000 ft+']],
+    jet: true, fj: true, yd: true, dir: './models/f16/', anim: A16, fdm: 'f16', files: { 'aircraft/f16/f16.xml': 'f16.xml', 'engine/F100-PW-229.xml': 'F100-PW-229.xml', 'engine/direct16.xml': 'direct16.xml' }, vrp: [-180, 0, 0], pitch: 0, z: 0, icAgl: 5.9, icTheta: -.3, sit: 5.5, fuel: 3000, rig: 0, fi: true,
+    k: 1.45, mk: 4, body: 9, wr: .3, tdk: 1.3, aStall: 21, mix: () => 1, mil: .8, n1: (t) => 40 + 60 * Math.min(1, t / .8), n2: (t) => 53 + 47 * Math.min(1, t / .8),
+    flaps: [0], flapT: ['Auto'], vfe: () => 999, vs: () => 110,
+    v: { rot: 150, climb: '300–350', app: 155, vne: 800, fly: 350, thr: .44, trim: 0, fin: 175, finFuel: 1500, finThr: .32, finFlap: 0, finTrim: 0, finD: 9000, toTrim: 0, toFlap: 0, final: 200, turb: '300–350', gear: 300 }, rpmMax: 2700,
+    rt: { r: 3000, faf: 11000, out: 5200, up: 7, gate: 2.1, first: 2600 },
+    eye: [-4.105, 0, .855], view: [-.14, 62], wing: [3.6, -4.2, 1.5], glass: ['F:CanopyForwardOutside', 'F:CanopyBackOutside'], pilot: 'Y:', blades: [], prop: [0, 0, 0], disc: [0, 0, 0, .01, 2], ab: [5.3, 0, 0],
+    lights: { l: [1.6, -4.6, .02], r: [1.6, 4.6, .02], t: [5.5, 0, 1.14], b: [5.32, 0, 3.24], sl: [1.7, -4.75, .02], sr: [1.7, 4.75, .02] },
+    parts: A16.parts,
+    pts: [[-7.6, 0, -.17], [-5, 0, -.55], [-2, 0, -.88], [.5, 0, -.8], [3, 0, -.6], [5.3, 0, -.4], [5.3, 0, .4], [1.6, -4.7, 0], [1.6, 4.7, 0], [2.4, -.6, -1.25], [2.4, .6, -1.25], [5.4, 0, 3.15], [-4.3, 0, 1.1], [1, 0, .85], [4.8, -2.8, -.24], [4.8, 2.8, -.24]],
+    gearZ: [-72, -71.6, -71.6], gearUp: -34, wheels: [[-3.02, 0, -1.83], [.54, -1.22, -1.82], [.54, 1.22, -1.82]], con: [[3, -15, 0, -22, .4], [4, -121.3, -189, 0, .4], [5, -121.3, 189, 0, .4], [6, -190, 0, -40, .42], [7, -97.6, -24.8, -48, .42], [8, -97.6, 24.8, -48, .42], [9, -325, 0, 42, .5], [10, -486.6, 0, -8.7, .4], [11, -170, 0, 34, .6], [12, -27.2, 0, 123.2, .5]],
+    scr: { l: [1.6, -4.7, 0], r: [1.6, 4.7, 0], t: [4.2, 0, -.56], n: [-7, 0, -.4], b: [-.2, 0, -.95], bl: [2.1, -.6, -1.2], br: [2.1, .6, -1.2] }, lim: { g: 9.4, gBreak: 12.5, gNeg: -4.8, gNegBreak: -7, vne: 800, vBreak: 880 },
+    snd: { max: 100, hp: 17800 },
+  },
 };
 // Seçili uçak. Bütün modüller aynı nesneyi okur; setPlane içeriğini değiştirir.
 export const plane = { ...PLANES.c172 };
 export function setPlane(id) { for (const k of Object.keys(plane)) delete plane[k]; Object.assign(plane, PLANES[id] || PLANES.c172); return plane; }
+// Gaz yazısı: savaş uçağında %100 üstü art yakıcıdır
+export const thrText = (t) => plane.fj && t > .82 ? 'AB ' + Math.max(1, Math.round((t - .8) * 500)) + '%' : Math.round(Math.min(1, t / (plane.mil || 1)) * 100) + '%';

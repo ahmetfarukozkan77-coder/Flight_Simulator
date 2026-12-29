@@ -40,7 +40,7 @@ export class FDM {
     this.M._jsb_terrain(o.groundFt);
     this.M._jsb_ic();
     if (o.running !== false) { if (plane.spin) this.spin(air); else this.M._jsb_engine_running(); }
-    if (plane.jet && o.running !== false) { const t = Math.max(air ? .119 : 0, o.throttle ?? 0); for (const e of ['', '[1]']) { s(`propulsion/engine${e}/n1`, 19.76 + 84.24 * t); s(`propulsion/engine${e}/n2`, 58.5 + 46.5 * t); } }
+    if (plane.jet && o.running !== false) { const t = Math.max(air ? .119 : 0, o.throttle ?? 0); for (const e of ['', '[1]']) { if (plane.fj && e) break; s(`propulsion/engine${e}/n1`, plane.n1 ? plane.n1(t) : 19.76 + 84.24 * t); s(`propulsion/engine${e}/n2`, plane.n2 ? plane.n2(t) : 58.5 + 46.5 * t); } }
     if (!air) { this.M._jsb_step(360); }          // lastikler otursun
     this.starter = 0; this.wasGround = !air; this.read(this.cur = {}); this.prev = { ...this.cur, q: this.cur.q.clone(), pos: this.cur.pos.clone() };
     this.state = this.cur; this.maxG = 1;
@@ -59,12 +59,12 @@ export class FDM {
   controls(c) {
     const s = (p, v) => this.s(p, v);
     s('fcs/elevator-cmd-norm', c.elevator); s('fcs/aileron-cmd-norm', clamp(c.aileron + (this.rig ?? plane.rig) + (this.roll || 0), -1, 1)); s('fcs/rudder-cmd-norm', -c.rudder);
-    s('fcs/pitch-trim-cmd-norm', c.trim); s('fcs/throttle-cmd-norm', c.throttle); s('/controls/engines/current-engine/throttle', c.throttle);
+    s('fcs/pitch-trim-cmd-norm', plane.fj ? 0 : c.trim); s('fcs/throttle-cmd-norm', c.throttle); s('/controls/engines/current-engine/throttle', c.throttle);
     s('fcs/flap-cmd-norm', c.flaps); s('/controls/gear/brake-left', c.brakeL); s('/controls/gear/brake-right', c.brakeR); s('/controls/gear/brake-parking', c.parking ? 1 : 0);
     s('fcs/stick-force-per-g', c.assist ? 1 : 0);
     const mix = c.mixture < 0 ? plane.mix(this.cur?.densAlt ?? 1250) : c.mixture; s(plane.fi ? 'fcs/mixture-cmd-norm' : '/controls/engines/current-engine/mixture', mix); if (plane.cs) s('fcs/advance-cmd-norm', c.prop ?? 1); this.mix = mix;
     if (!plane.fi) s('propulsion/engine/air-intake-impedance-factor', c.carbHeat ? .475 : .15185);
-    if (plane.jet) { s('gear/gear-cmd-norm', c.gear ?? 1); s('fcs/reverser-cmd-norm', c.rev ? 1 : 0); s('fcs/speedbrake-cmd-norm', c.spoiler || c.autoSp ? 1 : 0); s('fcs/spoiler-cmd-norm', c.autoSp ? 1 : 0); s('propulsion/cutoff_cmd', c.magnetos && !(c.starter && (this.cur?.n2 || 0) < 18) ? 0 : 1); if (c.rev) s('fcs/throttle-cmd-norm', c.revT ?? 1); }
+    if (plane.jet) { s('gear/gear-cmd-norm', c.gear ?? 1); s('fcs/reverser-cmd-norm', c.rev ? 1 : 0); s('fcs/speedbrake-cmd-norm', c.spoiler || c.autoSp ? 1 : 0); s('fcs/spoiler-cmd-norm', c.autoSp ? 1 : 0); s('propulsion/cutoff_cmd', c.magnetos && !(c.starter && (this.cur?.n2 || 0) < 18) ? 0 : 1); if (c.rev && !plane.fj) s('fcs/throttle-cmd-norm', c.revT ?? 1); }
     s('propulsion/magneto_cmd', c.magnetos); s('propulsion/starter_cmd', c.starter ? 1 : 0);
     this.ctl = c;
   }
@@ -105,7 +105,9 @@ export class FDM {
     S.fuelL = g('propulsion/tank[0]/contents-lbs') / 6.02; S.fuelR = g('propulsion/tank[1]/contents-lbs') / 6.02;
     S.wow = [g('gear/unit[0]/WOW') > 0, g('gear/unit[1]/WOW') > 0, g('gear/unit[2]/WOW') > 0]; S.con = [0, 0, 0]; for (let i = 3; i < 13; i++) S.con[i] = g(`contact/unit[${i}]/WOW`) > 0 ? 1 : 0; S.ground = S.wow[0] || S.wow[1] || S.wow[2] || !!(S.con[6] || S.con[7] || S.con[8]);
     S.comp = [g('gear/unit[0]/compression-ft'), g('gear/unit[1]/compression-ft'), g('gear/unit[2]/compression-ft')]; S.steer = g('fcs/steer-pos-deg'); S.wheel = g('gear/unit[1]/wheel-speed-fps');
+    if (plane.fj) { S.n1b = S.n1; const a = g('fcs/throttle-pos-norm'); S.ab = S.running && S.n2 > 96 ? clamp(a - 1, 0, 1) : 0; S.egt = S.running ? 300 + 4.6 * S.n2 + 90 * S.ab : 15; }
     S.elev = g('fcs/elevator-pos-norm'); S.ailL = g('fcs/left-aileron-pos-norm'); S.ailR = g('fcs/right-aileron-pos-norm'); S.rud = g('fcs/rudder-pos-norm'); S.flap = g('fcs/flap-pos-norm');
+    if (plane.fj) { const f = g('fcs/tef-control'); S.flap = clamp(f, 0, 1); S.lef = g('fcs/lef-pos-deg'); S.stL = g('fcs/dht-left-pos-rad'); S.stR = g('fcs/dht-right-pos-rad'); S.fpL = g('fcs/left-flaperon-norm'); S.fpR = g('fcs/right-flaperon-norm'); }
     S.densAlt = g('atmosphere/density-altitude'); S.weight = g('inertia/weight-lbs'); S.weather = this.wx;
     const wn = g('atmosphere/total-wind-north-fps'), we = g('atmosphere/total-wind-east-fps'); S.windN = wn; S.windE = we;
     return S;

@@ -22,7 +22,7 @@ Tam gaz ver, 55 kt'ta burnu kaldır, 75-80 kt ile tırman.
 
 ## Uçak seçmek
 
-Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S veya Boeing 737-800'ü seç. Seçim kaydedilir.
+Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S, Boeing 737-800 veya F-16C seç. Seçim kaydedilir.
 
 182S daha ağır ve hızlıdır. Farkları:
 
@@ -40,6 +40,15 @@ Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S veya Boeing 737-800
 - **Durma:** Teker değince kanat frenleri kendiliğinden kalkar. **Ctrl** basılı kalırsa ters itki açılır, **B** ile frenle.
 - **X** havada hız frenini açar / kapatır. Xbox kolunda tekerler yön sağ, hız freni RB + Y, ters itki yerde B basılı.
 - Ekranlar çalışır: hız, irtifa, ufuk, rota haritası, motorlar. MCP (üst sıra) ve CDU yalnızca gösterir. Otopilot yok.
+
+### F-16C
+
+- Savaş uçağıdır ama silahı yok. Flap ve trimi bilgisayar ayarlar, V ve trim tuşlarına gerek kalmaz.
+- **Gaz:** %80'e kadar normal güç, üstü **art yakıcı** (AB). Art yakıcı çok yakıt yakar, tırmanış ve hız için kullan.
+- **Kalkış:** Tam gaz, 150 kt'ta burnu 10°'ye kaldır, 300 kt'tan önce **L** ile tekerleri topla.
+- **Uçuş:** Kolu bırakınca uçak o anki yönünde gider. Sert dönüşte 9 G'ye kadar çıkar.
+- **İniş:** 300 kt altında **L** ile tekerler, yaklaşma 155 kt civarı. Yeşil göstergedeki (HUD) küçük uçak işaretini pist başında tut. Teker değince gazı kes, **B** ile frenle.
+- **X** hız frenini açar / kapatır.
 
 ## Uçuş planı ve harita
 

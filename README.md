@@ -1,6 +1,6 @@
 # Three Rivers Flight Sim
 
-Tarayıcıda çalışan uçuş simülatörü: Cessna 172P, Cessna 182S ve Boeing 737-800. Gerçek uçuş fiziği, canlı hava durumu, Xbox kolu desteği.
+Tarayıcıda çalışan uçuş simülatörü: Cessna 172P, Cessna 182S, Boeing 737-800 ve F-16C. Gerçek uçuş fiziği, canlı hava durumu, Xbox kolu desteği.
 
 *A flight simulator that runs in your browser. English summary is at the bottom.*
 
@@ -16,7 +16,7 @@ Tarayıcıda çalışan uçuş simülatörü: Cessna 172P, Cessna 182S ve Boeing
 2. Ana ekrandaki **Flight Sim** simgesinden aç ve telefonu yan çevir.
 3. Hareket sensörü izni sorulursa **İzin Ver** de.
 
-Telefonu eğerek uçarsın. Solda gaz kolu, park freni ve fren, altta dümen, sağda kamera, flap ve trim var. Boeing'de iniş takımı ve hız freni de çıkar. **Center** düğmesi, telefonu o an tuttuğun açıyı düz uçuş kabul eder. İstersen **Settings > Steering > Touch stick** ile ekrandaki kolu kullan.
+Telefonu eğerek uçarsın. Solda gaz kolu, park freni ve fren, altta dümen, sağda kamera, flap ve trim var. Boeing ve F-16'da iniş takımı ve hız freni de çıkar. **Center** düğmesi, telefonu o an tuttuğun açıyı düz uçuş kabul eder. İstersen **Settings > Steering > Touch stick** ile ekrandaki kolu kullan.
 
 ### Kendi bilgisayarından çalıştırmak (isteğe bağlı)
 

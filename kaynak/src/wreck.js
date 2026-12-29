@@ -41,7 +41,7 @@ export class Wreck {
   }
   start(S, gy, o = {}) { this.body = { p: S.pos.clone(), q: S.q.clone(), v: V(S.ve, -S.vd, -S.vn).multiplyScalar(.3048), w: V(-S.p, S.qr, -S.r).applyQuaternion(S.q), gy, t: 0 }; if (o.stop) { this.body.v.multiplyScalar(-.12); this.body.v.y = 1; this.body.w.set(rnd(1.2), rnd(1), rnd(1.2)); } }
   update(dt, gy, hard) { // gövde
-    const b = this.body, out = { hit: 0 }; if (!b) return out; b.t += dt; const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, K = 4.6 * (plane.k ? 14 : 1), r = V(), vp = V(), J = V(), PTS = this.pts ||= plane.pts.map((p) => V(...p));
+    const b = this.body, out = { hit: 0 }; if (!b) return out; b.t += dt; const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, K = 4.6 * (plane.mk || (plane.k ? 14 : 1)), r = V(), vp = V(), J = V(), PTS = this.pts ||= plane.pts.map((p) => V(...p));
     for (let s = 0; s < n; s++) {
       b.v.y -= 9.81 * h; const drag = Math.exp(-h * .05); b.v.multiplyScalar(drag);
       let deep = 0; for (const P of PTS) { r.copy(P).applyQuaternion(b.q); const y = b.p.y + r.y - gy; if (y > 0) continue; deep = Math.max(deep, -y); vp.copy(b.w).cross(r).add(b.v); const vn = vp.y; if (vn < 0) { const rn = V(r.z, 0, -r.x), jn = -(1 + (vn < -2 ? .12 : 0)) * vn / (1 + rn.lengthSq() / K); out.hit = Math.max(out.hit, -vn); J.set(-vp.x, 0, -vp.z); const vt = J.length(); if (vt > 1e-4) J.multiplyScalar(Math.min(hard ? .55 : .85, vt / (3 * jn + 1e-6)) * jn / vt); J.y = jn; b.v.add(J); b.w.addScaledVector(r.clone().cross(J), 1 / K); } }

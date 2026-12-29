@@ -30,7 +30,7 @@ export class Damage {
     if (k === 'wingL' || k === 'wingR') { f.roll = (k === 'wingL' ? .09 : -.09) + (was ? 0 : f.roll || 0); A.audio.once('bang', .5, .6); this.shake = Math.max(this.shake, .6); A.rumble(.6, .6, 300); }
     if (k === 'flap') A.input.flapLock = true; A.ui.damage(this.d); return true;
   }
-  kill() { const c = this.app.input.c; c.magnetos = 0; c.starter = false; this.app.input.dead = true; if (!this.d.engine) this.d.engine = 2; this.app.fdm.s('propulsion/engine/set-running', 0); if (plane.jet) this.app.fdm.s('propulsion/engine[1]/set-running', 0); }
+  kill() { const c = this.app.input.c; c.magnetos = 0; c.starter = false; this.app.input.dead = true; if (!this.d.engine) this.d.engine = 2; this.app.fdm.s('propulsion/engine/set-running', 0); if (plane.jet && !plane.fj) this.app.fdm.s('propulsion/engine[1]/set-running', 0); }
   vel() { const S = this.app.S; return new Vector3(S.ve, -S.vd, -S.vn).multiplyScalar(FT); }
   wheel(i) { return new Vector3(...plane.wheels[i]).applyMatrix4(this.app.ac.model.matrixWorld); }
   puff(k, i, n, sp, up) { const p = typeof i === 'number' ? this.wheel(i) : i; this.app.wreck.fx.burst(k, n, p, this.vel().multiplyScalar(.55), sp, up); }

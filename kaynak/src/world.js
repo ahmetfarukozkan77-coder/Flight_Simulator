@@ -16,7 +16,7 @@ import { WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from 
 import { FallbackTerrain, mip, sharpMap } from './terrain.js';
 import { TaauPass } from './taau.js';
 import { Trees } from './trees.js';
-import { CloudShade, driftClouds, setLayers, setupClouds, underDeck } from './clouds.js';
+import { CloudShade, driftClouds, fadeHigh, setLayers, setupClouds, underDeck } from './clouds.js';
 
 const depthGLSL = `
 float vDist(const float dpt){
@@ -198,6 +198,7 @@ export class World {
   shadowBlob(pos, q, gmsl, night) { const b = this.blob, h = mslOf(pos) - gmsl, s = this.sunWorld; { const j = (this.bodyR || 7) > 8; b.userData.m ||= b.material.map; if (b.userData.j !== j) { b.userData.j = j; b.material.map = j ? (this.blobJ ||= this.blobJet()) : b.userData.m; b.scale.setScalar(j ? 41 / 12.8 : 1); b.material.needsUpdate = true; } } b.visible = h < 90 && s.y > .08 && this.cov < .9; if (!b.visible) return; const k = h / s.y, f = new Vector3(-1, 0, 0).applyQuaternion(q); const x = pos.x - s.x * k, z = pos.z - s.z * k; b.position.set(x, yOfMsl(x, z, gmsl) + .12, z); b.rotation.y = Math.atan2(-f.x, -f.z); b.material.opacity = .62 * (1 - h / 95) * (1 - this.cov * .5); }
   render(dt) {
     this.time += dt; const cam = this.cam, r = this.renderer; cam.updateMatrixWorld(); this.ncam.updateMatrixWorld(); r.info.reset();
+    if (this.cloudsOn) fadeHigh(this.clouds, mslOf(cam.position));
     const ov = this.under = underDeck(this.clouds, this.cov, mslOf(cam.position)); this.exposure = lerp(this.exposure, this.expT * (1 + .5 * ov), Math.min(1, dt * 1.5)); r.toneMappingExposure = this.exposure;
     { const R = this.bodyR || 7, near = this.cockpit && R > 8, r = near ? 5 : R; if (this.shR !== r) { this.shR = r; const s = this.sun.shadow; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 5, far: 75 }); s.camera.updateProjectionMatrix(); s.bias = -.0008 * Math.max(1, r / 9); s.normalBias = .022 * Math.max(1, r / 8); this.shB = null; } this.sun.target.position.copy(near ? cam.position : this.focus || cam.position); } this.sun.target.updateMatrixWorld(); this.sun.update(); this.sky.position.copy(cam.position); this.sky.updateMatrixWorld(); this.sky.update();
     const shade = lerp(this.cov > .3 && this.cov <= .7 ? .8 : 1, .12, ov), lit = this.cshade.update(dt, this.clouds, this.focus || cam.position, cam.position, this.sunWorld, this.cloudsOn); this.sun.intensity = lerp(lerp(.2, 1, lit), .12, ov); this.sky.intensity = lerp(1.1, 2.1, ov);

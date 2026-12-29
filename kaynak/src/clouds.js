@@ -34,8 +34,12 @@ export function setLayers(cl, w, gnd) {
   for (let i = 0; i < 4; i++) L[i].copy(CloudLayer.DEFAULT);
   low.forEach((c, i) => { const k = coverOf(c.c); cov = Math.max(cov, k); L[i].set({ channel: 'rg'[i], altitude: base + c.ft * FT, shapeDetailAmount: 1, shadow: true, ...FORM.find((f) => k < f[0])[1] }); });
   if (hi) { cov = Math.max(cov, coverOf(hi.c) * .8); L[2].set({ channel: 'b', altitude: Math.min(base + hi.ft * FT, 9000), height: 500, densityScale: .004, shapeAmount: .4, shapeDetailAmount: 0, coverageFilterWidth: .5 }); }
+  cl.hiSolo = !!hi && !low.length; cl.hiOn = !!hi;
   cl.coverage = cov ? lerp(.16, .62, cov) + (cov >= 1 ? .3 : cov > .7 ? .06 : 0) : 0; return cov;
 }
+// Yüksek ince tabakanın içindeyken ya da üstündeyken kütüphane, alttaki bulutları önceki karelerle yanlış hizalıyor: bulutlar uzuyor ve parıldıyordu.
+// Uçak tabakaya yaklaştıkça tabaka incelir. Altta başka bulut yoksa iyice yükselince geri gelir.
+export function fadeHigh(cl, msl) { if (!cl.hiOn) return; const L = cl.cloudLayers[2], h = msl + GEOID, a = L.altitude, f = Math.max(1 - smooth(a - 1600, a - 350, h), cl.hiSolo ? smooth(a + L.height + 500, a + L.height + 1800, h) : 0), d = .004 * f; if (Math.abs(L.densityScale - d) > 1e-6) L.densityScale = d; }
 // Kütüphanedeki küp-küre eşlemesinin aynısı
 function globeUv(p) {
   const l = p.length(), x = p.x / l, y = p.y / l, z = p.z / l, X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z), k = Math.max(X, Y, Z), a = x / k, b = y / k, c = z / k; let m;

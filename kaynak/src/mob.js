@@ -1,6 +1,6 @@
 // Telefon: jiroskopla yönlendirme, dokunmatik düğmeler, ekranın yan tutulması ve uyumaması
 import { clamp } from './geo.js';
-import { plane } from './planes.js';
+import { plane, thrText } from './planes.js';
 const q = new URLSearchParams(location.search).get('mobile'), mm = (s) => { try { return matchMedia(s).matches; } catch { return false; } };
 export const MOB = q === '1' || (q !== '0' && mm('(hover: none) and (pointer: coarse)'));
 export const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
@@ -34,9 +34,9 @@ export class Touch {
   build() {
     const jet = plane.jet; this.el.innerHTML = `<div class="tl"><button data-t="pause" aria-label="Pause">${ic('pause')}</button><button data-t="center" class="c" aria-label="Center tilt">${ic('ctr')}<span>Center</span></button></div>
 <div class="thr" role="slider" aria-label="Throttle"><i></i><b></b><span></span></div>
-<div class="lb"><button data-h="ControlLeft" class="rev">Reverse</button><button data-t="park" class="pk">Park</button><button data-h="KeyB" class="br">Brake</button></div>
+<div class="lb"><button data-h="ControlLeft" class="rev"${plane.fj ? ' style="display:none"' : ''}>Reverse</button><button data-t="park" class="pk">Park</button><button data-h="KeyB" class="br">Brake</button></div>
 <div class="rud" role="slider" aria-label="Rudder"><b></b><span>Rudder</span></div>
-<div class="rc"><button data-t="camera" aria-label="Change camera">${ic('cam')}<span>View</span></button>${jet ? '<button data-t="gear" class="gr">Gear</button><button data-t="spoiler" class="sp">Speed brake</button>' : ''}<div class="fl"><button data-t="fu" aria-label="Flaps up">${ic('up')}</button><span><small>Flaps</small><em></em></span><button data-t="fd" aria-label="Flaps down">${ic('dn')}</button></div><div class="tr"><button data-h="KeyT" aria-label="Trim nose down">−</button><span>Trim</span><button data-h="KeyG" aria-label="Trim nose up">+</button></div></div>
+<div class="rc"><button data-t="camera" aria-label="Change camera">${ic('cam')}<span>View</span></button>${jet ? '<button data-t="gear" class="gr">Gear</button><button data-t="spoiler" class="sp">Speed brake</button>' : ''}<div class="fl"${plane.fj ? ' style="display:none"' : ''}><button data-t="fu" aria-label="Flaps up">${ic('up')}</button><span><small>Flaps</small><em></em></span><button data-t="fd" aria-label="Flaps down">${ic('dn')}</button></div><div class="tr"${plane.fj ? ' style="display:none"' : ''}><button data-h="KeyT" aria-label="Trim nose down">−</button><span>Trim</span><button data-h="KeyG" aria-label="Trim nose up">+</button></div></div>
 <div class="stk" aria-label="Control stick"><b></b></div>`;
     const $ = (s) => this.el.querySelector(s); this.e = { thr: $('.thr'), tb: $('.thr b'), ti: $('.thr i'), tt: $('.thr span'), rud: $('.rud'), rb: $('.rud b'), fl: $('.fl em'), pk: $('.pk'), br: $('.br'), rev: $('.rev'), gr: $('.gr'), sp: $('.sp'), stk: $('.stk'), sb: $('.stk b') };
     const cap = (el, mv, end) => { el.onpointerdown = (x) => { x.preventDefault(); el.setPointerCapture(x.pointerId); el.dataset.p = x.pointerId; el.classList.add('on'); mv(x); }; el.onpointermove = (x) => { if (el.dataset.p === String(x.pointerId)) mv(x); }; el.onpointerup = el.onpointercancel = (x) => { if (el.dataset.p !== String(x.pointerId)) return; delete el.dataset.p; el.classList.remove('on'); end?.(); }; };
@@ -60,7 +60,7 @@ export class Touch {
   done() { this.box?.remove(); this.box = null; this.app.last = performance.now(); this.sync(); }
   sync() { const a = this.app, on = a.state === 'fly' && !a.dmg?.seq && !this.in.padSeen && !this.box; if (on !== !this.el.hidden) { this.el.hidden = !on; if (!on) { this.v = [0, 0]; this.rud = 0; for (const b of this.el.querySelectorAll('[data-h]')) this.in.k.delete(b.dataset.h); } } document.body.classList.toggle('fly', a.state === 'fly'); document.body.classList.toggle('stick', this.mode === 'stick'); return on; }
   update(S, c) {
-    if (!this.sync()) return; const e = this.e, T = (n, v) => { if (n.textContent !== v) n.textContent = v; }, C = (n, k, v) => n && n.classList.toggle(k, !!v); const th = Math.round(c.throttle * 100); if (th !== this.th) { this.th = th; e.tb.style.bottom = `calc((100% - 44px) * ${c.throttle})`; e.ti.style.transform = `scaleY(${c.throttle})`; T(e.tt, th + '%'); }
+    if (!this.sync()) return; const e = this.e, T = (n, v) => { if (n.textContent !== v) n.textContent = v; }, C = (n, k, v) => n && n.classList.toggle(k, !!v); const th = Math.round(c.throttle * 100); if (th !== this.th) { this.th = th; e.tb.style.bottom = `calc((100% - 44px) * ${c.throttle})`; e.ti.style.transform = `scaleY(${c.throttle})`; T(e.tt, thrText(c.throttle)); }
     const r = Math.round((this.rud || c.rudder) * 50) / 50; if (r !== this.rr) { this.rr = r; e.rb.style.left = `calc(50% + (50% - 24px) * ${r})`; } T(e.fl, (plane.flapT?.[plane.flaps.findIndex((f) => Math.abs(f - c.flaps) < .02)] || Math.round(c.flaps * 30) + '°').replace(/flaps /i, '')); C(e.pk, 'lit', c.parking); C(e.gr, 'lit', S.gear > .98); C(e.gr, 'mv', S.gear > .02 && S.gear < .98); C(e.sp, 'lit', c.spoiler || c.autoSp); e.rev.hidden = !(plane.jet && S.ground && c.throttle < .02 && S.gs > 8); e.pk.hidden = e.br.hidden = !(S.ground || S.agl < 600); if (this.mode === 'stick') e.sb.style.transform = `translate(${(this.v[0] * 42).toFixed(0)}px,${(this.v[1] * 42).toFixed(0)}px)`;
   }
   async wake() { try { if (!this.wl || this.wl.released) this.wl = await navigator.wakeLock?.request('screen'); } catch { /* izin yok */ } }
