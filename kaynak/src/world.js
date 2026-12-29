@@ -10,6 +10,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld } from './geo.js';
 import { MOB } from './mob.js';
+import { RELIEF, RELIEF_HEAD, ReliefPass } from './relief.js';
 import { AIRPORTS, Airports, GND, apPos, clearMsl, runwayMsl } from './airport.js';
 import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
 import { WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
@@ -44,14 +45,9 @@ const nearDone = new WeakSet(), stripLog = (s) => { s.vertexShader = s.vertexSha
 const nearMats = (root) => root.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) if (!nearDone.has(m)) { nearDone.add(m); const f = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null; m.onBeforeCompile = f ? (s, r) => { f.call(m, s, r); stripLog(s); } : stripLog; m.needsUpdate = true; } });
 // Ağaç pikselleri (saydamlık .25-.75) için yüzey yönü derinlikten değil, tacın yuvarlak biçiminden alınır.
 // Derinlikten türetilen yön yapraktan yaprağa değiştiği için alçak güneşte ağaçlar göz kırpıyordu.
-// Uzak arazide yüzey yönü tek üçgenden değil, çevresindeki geniş alandan alınır. Tek üçgenden alınınca alçak güneşte
-// kaba harita parçaları tırtıklı, keskin kenarlı aydınlık ve karanlık yamalar gibi görünüyordu.
 const wideNormal = (s) => {
   const a = 'void mainImage(', b = 'viewNormal = normalize(cross(dVPdx, dVPdy));'; if (s.split(a).length !== 2 || s.split(b).length !== 2) { console.error('wide normal'); return s; }
-  return s.replace(a, `vec3 wnAt(vec2 u){ float d=reverseLogDepth(readDepthValue(depthBuffer,u),cameraNear,cameraFar); return screenToView(u,d,getViewZ(d),projectionMatrix,inverseProjectionMatrix); }
-vec3 wnD(vec3 p,vec2 u,vec2 o,float c){ vec3 a=wnAt(u+o)-p,b=p-wnAt(u-o); float x=1./(a.z*a.z+c),y=1./(b.z*b.z+c); return (a*x+b*y)/(x+y); }
-void mainImage(`).replace(b, `viewNormal = normalize(cross(dVPdx, dVPdy)); { float wd=-viewPosition.z, wk=smoothstep(1500.,4000.,wd)*mix(1.,.35,smoothstep(.2,.5,dot(sunDirection,normalize(positionECEF)))); if(wk>0.){ vec2 px=1./resolution; float m=wd*2.*px.y/projectionMatrix[1][1], r=clamp(110./m,2.,16.), c=m*m*r*r*4.; vec3 n=vec3(0.);
-    for(int i=0;i<${MOB ? 1 : 2};i++){ float q=r*(i==0?1.:.45); vec2 e=i==0?vec2(1.,0.):vec2(.7071,.7071); n+=normalize(cross(wnD(viewPosition,uv,e*q*px,c),wnD(viewPosition,uv,vec2(-e.y,e.x)*q*px,c))); } viewNormal=normalize(mix(viewNormal,normalize(n),wk)); } }`);
+  return s.replace(a, RELIEF_HEAD + a).replace(b, RELIEF);
 };
 const treeLight = (ap) => { const s = ap.getFragmentShader(), a = 'vec3 normalECEF = (worldToECEFMatrix * vec4(worldNormal, 0.0)).xyz;', b = 'outputColor = vec4(radiance, inputColor.a);'; if (!s.includes(a) || !s.includes(b)) { console.error('tree light'); return; } ap.setFragmentShader(wideNormal(s).replace(a, a + ' if(inputColor.a>.1&&inputColor.a<.9){ float tv=clamp((inputColor.a-.25)*4.-1.,-1.,1.); vec3 tu=normalize(positionECEF); vec3 tp=tu-sunDirection*dot(tu,sunDirection)+vec3(1e-5); normalECEF=normalize(sunDirection*tv+normalize(tp)*sqrt(max(0.,1.-tv*tv))); }').replace(b, 'outputColor = vec4(radiance, 1.0);')); };
 class LookEffect extends Effect { constructor() { super('Look', `${LOOK} void mainImage(const in vec4 c,const in vec2 uv,out vec4 o){ o=vec4(ucLook(c.rgb),c.a); }`); } }
@@ -121,12 +117,12 @@ export class World {
     const q = this.q, cam = this.cam;
     this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: 0 });
     this.composer.autoRenderToScreen = true;
-    const ap = this.ap = new AerialPerspectiveEffect(cam, { reconstructNormal: true, sunLight: true, skyLight: true, sky: true, albedoScale: .72, correctGeometricError: true }); treeLight(ap); ap.shadowRadius = 1; ap.shadowSampleCount = 4; ap.worldToECEFMatrix.copy(worldToECEF);
+    const ap = this.ap = new AerialPerspectiveEffect(cam, { reconstructNormal: true, sunLight: true, skyLight: true, sky: true, albedoScale: .72, correctGeometricError: true }); treeLight(ap); this.relief?.dispose(); this.relief = new ReliefPass(MOB ? [1, 3] : this.qName === 'low' ? [1, 3, 7] : undefined); ap.uniforms.set('reliefBuffer', new Uniform(this.relief.texture)); ap.uniforms.set('reliefSun', new Uniform(this.sunWorld)); ap.shadowRadius = 1; ap.shadowSampleCount = 4; ap.worldToECEFMatrix.copy(worldToECEF);
     const cl = this.clouds = new CloudsEffect(cam); setupClouds(cl, this.qName); cl.worldToECEFMatrix.copy(worldToECEF); this.cshade ||= new CloudShade();
     cl.events.addEventListener('change', (e) => { if (!this.cloudsOn) return; if (e.property === 'atmosphereOverlay') ap.overlay = cl.atmosphereOverlay; if (e.property === 'atmosphereShadow') ap.shadow = cl.atmosphereShadow; if (e.property === 'atmosphereShadowLength') ap.shadowLength = cl.atmosphereShadowLength; });
     this.season = new SeasonEffect(); this.haze = new HazeEffect(); this.tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
     this.composer.addPass(new RenderPass(this.scene, cam)); this.composer.addPass(new EffectPass(cam, this.season));
-    this.cloudPass = new EffectPass(cam, cl); this.cloudPass.enabled = false; 
+    this.composer.addPass(this.relief); this.cloudPass = new EffectPass(cam, cl); this.cloudPass.enabled = false; 
     this.lit = new EffectPass(cam, cl, ap); this.litNo = new EffectPass(cam, ap); this.composer.addPass(this.lit); this.composer.addPass(this.litNo); this.lit.enabled = false;
     this.water = new WaterEffect(headGLSL, depthGLSL, uniformsCam()); this.water.uniforms.get('uSS').value = q.ss ? 1 : 0; this.waterPass = new EffectPass(cam, this.water); this.waterPass.enabled = false; this.composer.addPass(this.waterPass);
     if (IS_PIT) { const wfx = this.water, sfx = this.season, wp = this.waterPass; (this.maskP ||= waterMask(this.renderer.capabilities.getMaxAnisotropy())).then((t) => { for (const f of [wfx, sfx]) { f.uniforms.get('uMask').value = t; f.uniforms.get('uHas').value = 1; } wp.enabled = true; }, (e) => console.warn('Could not load water mask:', e.message)); } else if (this.mk) this.useMask();
@@ -221,7 +217,7 @@ export class World {
     const W = this.water.uniforms, co = this.sky.sh.coefficients; if (this.waterPass.enabled) { this.sky.sh.coefficients.forEach((v, i) => W.get('uSH').value[i].copy(v)); W.get('uSun').value.copy(this.sunWorld); W.get('uSunE').value.set(sl.r, sl.g, sl.b).multiplyScalar(shade * (this.cov > .7 ? .1 : 1)); const hc = H.get('uCol').value; W.get('uHz').value.set(hc.r, hc.g, hc.b); W.get('uT').value = this.time % 3600; W.get('uWind').value = Math.min(30, this.weather?.wind || 0); W.get('uPV').value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }
     if (this.bloom) this.bloom.luminanceMaterial.threshold = (this.night ? .9 : 1.15) / this.exposure;
     const ek = Math.round(this.sunEl * 2) + '/' + this.cov.toFixed(1) + '/' + Math.round(ov * 3) + '/' + (co[0].x > 0) + '/' + Math.round(Math.log2(this.exposure)); if (ek !== this.envKey && (co[0].lengthSq() > 0 || this.night)) { this.envKey = ek; this.makeEnv(co, sl, shade); }
-    r.toneMapping = NoToneMapping; r.autoClear = true; r.shadowMap.autoUpdate = false; this.trees.update(cam.position, mslOf(cam.position), this.gh.msl, this.tiles && this.mapReady ? (x, z) => this.probe(x, z) : null, this.sunWorld); this.taau.begin(cam, e, tan); for (const fx of [this.season, this.haze, this.water]) fx.uniforms.get('uJ').value.copy(this.taau.jit); this.composer.render(dt); this.taau.end(cam);
+    r.toneMapping = NoToneMapping; r.autoClear = true; r.shadowMap.autoUpdate = false; this.trees.update(cam.position, mslOf(cam.position), this.gh.msl, this.tiles && this.mapReady ? (x, z) => this.probe(x, z) : null, this.sunWorld); this.taau.begin(cam, e, tan); this.relief.begin(cam, tan, this.sunWorld); for (const fx of [this.season, this.haze, this.water]) fx.uniforms.get('uJ').value.copy(this.taau.jit); this.composer.render(dt); this.taau.end(cam);
     const si = this.sky.intensity; if (this.env) this.sky.intensity = 0; r.setRenderTarget(null); r.autoClear = false; r.clearDepth(); r.toneMapping = CustomToneMapping; nearMats(this.near); this.shadowTick(r); r.render(this.near, this.ncam); this.shadowSave(r); this.sky.intensity = si;
   }
   // Uçağın gölge haritası her dört karede bir çizilir; aradaki karelerde uçakla birlikte taşınır

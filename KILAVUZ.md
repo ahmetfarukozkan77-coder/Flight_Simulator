@@ -65,6 +65,34 @@ Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S, Boeing 737-800 vey
 - Uçuşta **Esc > Map and route** ile varışı değiştirebilir veya başka bir noktaya geçebilirsin.
 - **J** yalnızca kareleri gizler. **H** göstergeleri azaltır, ikinci basışta etiketler ve kareler dahil hepsini gizler.
 
+## Görevler
+
+Ana ekranda **Missions**'a bas, bir kart seç, **Start mission** de. Uçak, hava, saat ve konum kendiliğinden kurulur. Görevden çıkınca kendi ayarların geri gelir.
+
+- **Dead Stick over the Mon:** Cessna 172 ile Homestead üstündesin, motor bir anda duruyor ve yeniden çalışmıyor. 65 kt süzül, KAGC'nin herhangi bir pistine in.
+- **Sunset Medevac:** Cessna 182 ile Latrobe'dan (KLBE) KAGC'ye hasta taşı. Mavi kareleri izle. Dik dönüş, sert manevra ve hızlı alçalış **Patient comfort** çubuğunu düşürür.
+- Sıradaki adım ekranın üstünde yazar. Sonunda 0-100 puan ve harf notu çıkar: S 95+, A 85+, B 70+, C 50+, altı D. En iyi puanın saklanır.
+- Görev sırasında hava, rota ve "Back on track" kapalıdır. **R** görevi baştan başlatır.
+
+### Yeni görev eklemek
+
+Yalnızca `oyun/data/missions.json` değişir, kod değişmez. Var olan bir görevi kopyala, `id` değerini değiştir, sonra alanları düzenle:
+
+| Alan | Ne yazılır |
+|---|---|
+| `plane` | `c172`, `c182`, `b738`, `f16` |
+| `region` | `"pittsburgh"` ya da `{ "lat", "lon", "name", "home" }` |
+| `start` | `{ "ap": "KLBE" }`, `{ "runway": "KAGC 28" }` ya da havada `{ "lat", "lon", "hdg", "agl" }` |
+| `dest` | `"KAGC"` yazılırsa mavi kareler çizilir. `["KAGC"]` gibi liste yazılırsa kare olmaz, hepsi kabul edilir |
+| `weather` | `acik`, `parcali`, `sis`, `yagmur`, `kar`, `yan` ya da `{ "wind", "windDir", "clouds" ... }` |
+| `time`, `season` | `sunrise`, `noon`, `sunset`, `night`, `now` · `summer`, `fall`, `winter`, `auto` |
+| `steps` | `takeoff`, `climb` (`alt`), `flyTo` (`lat`, `lon` ya da `ap`, `radius` m, `altMin`, `altMax` ft), `land` (`at`), `stop`, `event`, `speed` (`min`, `max`, `hold`), `heading` (`to`, `within`) |
+| `events` | `engineFail`, `message`, `weatherChange`. `after`: saniye ya da `[en az, en çok]` |
+| `scoring` | `landing`, `time` (`full`, `zero` dakika), `comfort`, `route`, `altitude` (`alt`, `tol`), `speed`, `onRunway`. Hepsine `points` yaz |
+| `fail` | `crash`, `offAirport`, `wrongAirport`, `{ "type": "hardLanding", "fpm": 600 }` |
+
+Adımın `text` yazısında `{turn}`, `{dist}` ve `{glide}` uçuşta dolar. Bir alan yanlışsa görev listede görünmez, sebebi tarayıcının konsolunda (F12) yazar.
+
 ## Xbox kolu
 
 Kolu USB veya Bluetooth ile bağla, bir tuşa bas. Düzen Microsoft Flight Simulator 2024 varsayılanıdır; menüler de kolla gezilir. Tam liste: **Paused > Controls > Xbox controller**.

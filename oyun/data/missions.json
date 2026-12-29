@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "missions": [
+    {
+      "id": "dead-stick-mon",
+      "title": "Dead Stick over the Mon",
+      "story": "You are sightseeing over the old steel town of Homestead when the engine goes quiet. No restart, no second chance. Allegheny County Airport is a few miles south, and height is the only fuel you have left.",
+      "plane": "c172", "region": "pittsburgh", "difficulty": "Medium", "estMinutes": 5,
+      "start": { "lat": 40.4081, "lon": -79.9118, "hdg": 180, "agl": 3000, "name": "Homestead, 3,000 ft above the ground" },
+      "dest": ["KAGC"], "destName": "Any runway at KAGC",
+      "weather": "acik", "time": "noon", "season": "summer", "glideRatio": 10.3,
+      "steps": [
+        { "type": "event", "event": "engineFail", "goal": "Fly over the Monongahela", "text": "Enjoy the view and keep heading south." },
+        { "type": "speed", "min": 60, "max": 70, "hold": 3, "goal": "Hold 65 kt after the engine stops", "text": "The engine is out. Hold <b>65 kt</b>, the best glide speed." },
+        { "type": "heading", "to": "KAGC", "within": 12, "goal": "Turn toward KAGC", "text": "Turn toward <b>KAGC</b>: {turn} · {dist}. {glide}" },
+        { "type": "land", "at": "KAGC", "goal": "Land on any KAGC runway", "text": "Land on any <b>KAGC</b> runway · {turn} · {dist}. {glide}" },
+        { "type": "stop", "goal": "Stop on the runway", "text": "Stay on the centerline and brake with <b>B</b>." }
+      ],
+      "events": [
+        { "type": "engineFail", "after": [15, 40], "text": "Engine failure" },
+        { "type": "message", "after": 3, "text": "Homestead below. KAGC is ahead, slightly to your right." }
+      ],
+      "scoring": [
+        { "type": "landing", "points": 50 },
+        { "type": "speed", "points": 25, "min": 60, "max": 75, "since": "engineFail", "label": "Glide speed 60–75 kt" },
+        { "type": "onRunway", "points": 25, "label": "Stopped on the runway" }
+      ],
+      "fail": ["crash", "offAirport"]
+    },
+    {
+      "id": "sunset-medevac",
+      "title": "Sunset Medevac",
+      "story": "A patient at Latrobe needs surgery in Pittsburgh tonight. The ambulance is already on its way to Allegheny County. Fly fast, but fly gently: every steep turn and every bump counts in the back.",
+      "plane": "c182", "region": "pittsburgh", "difficulty": "Easy to medium", "estMinutes": 15,
+      "start": { "ap": "KLBE" },
+      "dest": "KAGC", "cruise": 3500,
+      "weather": "parcali", "time": "sunset", "season": "summer",
+      "steps": [
+        { "type": "takeoff", "goal": "Take off from KLBE", "text": "Release the parking brake with <b>P</b> and take off. The clock starts when you roll." },
+        { "type": "climb", "alt": 3500, "guide": true, "goal": "Climb to 3,500 ft through the blue gates" },
+        { "type": "land", "at": "KAGC", "guide": true, "goal": "Follow the gates and land at KAGC" },
+        { "type": "stop", "goal": "Stop at KAGC", "text": "Slow down gently and stop. Brake with <b>B</b>." }
+      ],
+      "events": [
+        { "type": "message", "after": 40, "text": "Keep the bank under 30° and descend slower than 1,000 ft/min" }
+      ],
+      "scoring": [
+        { "type": "comfort", "points": 40, "label": "Patient comfort", "gMin": 0.8, "gMax": 1.25, "bank": 30, "sink": 1000 },
+        { "type": "landing", "points": 35 },
+        { "type": "time", "points": 15, "full": 16, "zero": 22 },
+        { "type": "route", "points": 10 }
+      ],
+      "fail": ["crash", { "type": "hardLanding", "fpm": 600 }, "wrongAirport"],
+      "scene": { "type": "ambulance", "lat": 40.35304, "lon": -79.92935, "hdg": 250, "elevFt": 1255, "within": 3000 }
+    }
+  ]
+}
