@@ -10,7 +10,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld } from './geo.js';
 import { MOB } from './mob.js';
-import { AIRPORTS, Airports, GND, apPos, runwayMsl } from './airport.js';
+import { AIRPORTS, Airports, GND, apPos, clearMsl, runwayMsl } from './airport.js';
 import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
 import { WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
 import { FallbackTerrain, mip, sharpMap } from './terrain.js';
@@ -82,7 +82,7 @@ void mainImage(const in vec4 c,const in vec2 uv,const in float depth,out vec4 o)
 // Gece ışıkları: yakın şehirler, nüfusa göre parlaklık ve yayılım
 const TOWNS = IS_PIT ? [] : CITIES.filter((c) => distLL(REGION.lat, REGION.lon, c[2], c[3]) < 170000).slice(0, 400).map((c) => { const p = llToWorld(c[2], c[3], 0), k = c[4] / 3e5; return { x: p.x, z: p.z, w: clamp(.42 * k ** .22, .16, .72), r: clamp(5600 * k ** .42, 1300, 21000) }; });
 const FIELDS = IS_PIT ? [] : Object.keys(AIRPORTS).map((k) => { const p = apPos(k); return { x: p.x, z: p.z, r: clamp((NEAR.find((n) => n.a.id === k)?.a.len || 1000) * .5, 550, 2100) }; });
-const TOPY = IS_PIT ? 4000 : 9500;
+const LUMP = 15; const TOPY = IS_PIT ? 4000 : 9500;
 export const QUALITY = {
   low: { name: 'Low', scale: .67, cap: 1.25, err: 24, shadow: 1024, tq: .8 },
   medium: { name: 'Medium', scale: .8, cap: 1.5, err: 12, shadow: 2048, tq: 1.2, ss: 1, bloom: true },
@@ -189,10 +189,12 @@ export class World {
     if (this.fb) { const h = this.fb.height(x, z); if (h !== null) this.gh.msl = h; return this.gh.msl; }
     const g = this.gh, now = performance.now(), d = Math.hypot(x - g.x, z - g.z); if (!force && (now - g.t < 90 || (d < 1.2 && now - g.t < 2000))) return g.smooth ?? g.msl;
     this.ray.set(new Vector3(x, TOPY, z), new Vector3(0, -1, 0)); this.ray.far = TOPY + 2500; this.ray.near = Math.max(0, TOPY - (this.probeY ?? TOPY) - 3);
-    const hit = this.tiles && this.mapReady ? this.ray.intersectObject(this.tiles.group, true)[0] : null; this.ray.near = 0; if (hit) { g.msl = mslOf(hit.point); g.valid = true; } g.x = x; g.z = z; g.t = now; g.smooth = g.smooth == null || force || Math.abs(g.smooth - g.msl) > 4 ? g.msl : lerp(g.smooth, g.msl, .45); return g.smooth;
+    const hit = this.tiles && this.mapReady ? this.ray.intersectObject(this.tiles.group, true)[0] : null; this.ray.near = 0; if (hit) { g.msl = mslOf(hit.point); const cl = clearMsl(x, z); if (cl !== null && g.msl > cl && g.msl < cl + LUMP) g.msl = cl; g.valid = true; } g.x = x; g.z = z; g.t = now; g.smooth = g.smooth == null || force || Math.abs(g.smooth - g.msl) > 4 ? g.msl : lerp(g.smooth, g.msl, .45); return g.smooth;
   }
   probe(x, z) { this.ray.set(new Vector3(x, TOPY, z), new Vector3(0, -1, 0)); this.ray.near = 0; this.ray.far = TOPY + 2500; const h = this.ray.intersectObject(this.tiles.group, true)[0]; return h ? mslOf(h.point) : null; }
-  hitTest(a, b) { if (!this.tiles || !this.mapReady) return null; const d = b.clone().sub(a), L = d.length(); if (L < .01) return null; this.ray.set(a, d.multiplyScalar(1 / L)); this.ray.near = 0; this.ray.far = L + 2.5; return this.ray.intersectObject(this.tiles.group, true)[0] || null; }
+  hitTest(a, b) { if (!this.tiles || !this.mapReady) return null; const d = b.clone().sub(a), L = d.length(); if (L < .01) return null; this.ray.set(a, d.multiplyScalar(1 / L)); this.ray.near = 0; this.ray.far = L + 2.5; this.ray.firstHitOnly = false; const all = this.ray.intersectObject(this.tiles.group, true); this.ray.firstHitOnly = true;
+    // Pistin üstünde engel olmaz; yaklaşma hattında alçak ağaç ve kaba ağ çıkıntıları sayılmaz
+    for (const h of all) { const p = h.point; if (runwayMsl(p.x, p.z) !== null) continue; const cl = clearMsl(p.x, p.z); if (cl !== null && mslOf(p) < cl + LUMP) continue; return h; } return null; }
   shadowBlob(pos, q, gmsl, night) { const b = this.blob, h = mslOf(pos) - gmsl, s = this.sunWorld; { const j = (this.bodyR || 7) > 8; b.userData.m ||= b.material.map; if (b.userData.j !== j) { b.userData.j = j; b.material.map = j ? (this.blobJ ||= this.blobJet()) : b.userData.m; b.scale.setScalar(j ? 41 / 12.8 : 1); b.material.needsUpdate = true; } } b.visible = h < 90 && s.y > .08 && this.cov < .9; if (!b.visible) return; const k = h / s.y, f = new Vector3(-1, 0, 0).applyQuaternion(q); const x = pos.x - s.x * k, z = pos.z - s.z * k; b.position.set(x, yOfMsl(x, z, gmsl) + .12, z); b.rotation.y = Math.atan2(-f.x, -f.z); b.material.opacity = .62 * (1 - h / 95) * (1 - this.cov * .5); }
   render(dt) {
     this.time += dt; const cam = this.cam, r = this.renderer; cam.updateMatrixWorld(); this.ncam.updateMatrixWorld(); r.info.reset();

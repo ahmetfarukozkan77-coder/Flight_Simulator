@@ -41,6 +41,18 @@ export function runwayMsl(x, z) {
   }
   return best;
 }
+// Pist çevresinde açık tutulan alan. Harita ağı uzakta kabadır ve pistleri düz çizgi saydığımız için tümsekli pistlerde
+// (ör. KFKL, ortası uçlarından 3 m yüksek) ağ, pistin üstüne taşabilir. Dönen değer: bu noktada zeminin çıkabileceği en yüksek MSL (m), yoksa null.
+const APP = 700, SLOPE = 1 / 40;
+export function clearMsl(x, z) {
+  const rw = runwayMsl(x, z); if (rw !== null) return rw; let best = null;
+  for (const s of strips) {
+    const dx = x - s.A.x, dz = z - s.A.z, along = dx * s.dir.x + dz * s.dir.z, out = Math.max(-along, along - s.len); if (out < OVER || out > APP) continue;
+    if (Math.abs(dx * s.right.x + dz * s.right.z) > s.W / 2 + MARG + (out - OVER) * .15) continue;
+    const h = (along < 0 ? s.ea : s.eb) + (out - 60) * SLOPE; if (best === null || h > best) best = h;
+  }
+  return best;
+}
 export const apPos = (id) => { const S = strips.filter((s) => s.ap === id).sort((a, b) => b.len - a.len)[0]; return S ? S.A.clone().lerp(S.B, .5) : null; };
 export function nearestRunway(pos, hdg) {
   let b = null, bd = 1e9;
