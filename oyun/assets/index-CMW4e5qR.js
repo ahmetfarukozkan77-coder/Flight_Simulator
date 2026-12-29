@@ -8494,7 +8494,7 @@ void main(){
  vec2 uv=gl_FragCoord.xy/uN; vec3 c=texture2D(tB,clamp(uv-q*vec2(.085*uN.y/uN.x,.13)*(.35+.65*l),.002,.998)).rgb*rim; vec3 f=texture2D(tB,clamp(uv+vec2(0.,.006),.002,.998)).rgb; float k=max(D.z,tr*.35); c=mix(f*1.03,c,D.z/max(k,1e-3)); c+=.35*D.z*smoothstep(.34,.0,length(q-vec2(-.35,.42)))*max(c.b,.05); c=clamp(c,0.,1.);
  gl_FragColor=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),k*.96);
 #else
- vec3 c=mix(uSky*1.12,uGnd,smoothstep(-.45,.5,q.y))*rim+uSky*.55*smoothstep(.34,0.,length(q-vec2(-.35,.42))); float k=max(D.z*(.5+.34*l),tr*.09); c=mix(uSky,c,D.z); gl_FragColor=vec4(c,k);
+ vec3 c=mix(uSky*.86,uGnd*.8,smoothstep(-.75,.25,q.y))*rim+uSky*.4*smoothstep(.3,0.,length(q-vec2(-.35,.42))); float k=max(D.z*(.42+.3*l),tr*.07); c=mix(mix(uGnd,uSky,.45),c,D.z); gl_FragColor=vec4(c,k);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 #endif
