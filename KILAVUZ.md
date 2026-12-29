@@ -87,6 +87,7 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 | LNAV | 2 | Haritada çizdiğin rotayı izler |
 | ALT HOLD | 3 | Bulunduğun irtifada kalır |
 | LVL CHG | 4 | Seçili irtifaya tırmanır ya da alçalır ( - ve = ile değişir) |
+| APP | 6 | ILS'i izler ve piste indirir |
 | A/T | 5 | Seçili hızı gazla tutar ( [ ve ] ile değişir) |
 
 - **İrtifa değiştirmek:** önce sayıyı değiştir, sonra LVL CHG'ye bas. Varınca kendiliğinden ALT HOLD olur.
@@ -94,7 +95,20 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 - Flap ya da takım açıkken hız, izin verilen sınırı geçmez. Seçtiğin sayı büyük olsa da sınırda tutar.
 - **Xbox:** RB + yön tuşu yukarı açar, kapatır. RB + yön tuşu sağ paneli seçer: sağ sol gezer, yukarı aşağı değiştirir, A basar, B kapatır.
 - **Telefon:** sağ üstteki **Autopilot** düğmesi paneli açar. Telefonu belirgin eğersen kontrol sana geçer.
-- Otopilot kendi iniş yapmaz ve ILS süzülüşünü izlemez. Son yaklaşmada kumandayı al.
+
+### APP ile otomatik iniş
+
+1. Planda varış pistini seç. Piste 10-15 km kala 3.000 feet civarında ol ve pist yönüne yaklaş.
+2. **6**'ya bas. Uçak önce pist eksenini, sonra süzülüş hattını kendisi yakalar.
+3. "On the glide path" yazınca hızı 140'a düşür, iniş takımını ve flap 30'u aç. Bunları otopilot yapmaz.
+4. 50 feet'te burnu kaldırır, gazı keser, teker değince pist ekseninde tutar. Fren (**B**) ve ters itki (**Ctrl**) sende. 40 knot altında bırakır.
+
+- **Pas geçmek:** irtifayı yükselt, LVL CHG'ye bas. Sonra takımı ve flapları topla.
+- Süzülüş hattının üstündeysen yakalamaz. LVL CHG ile alçal.
+
+## Yağmur
+
+Yağmurlu havada (**N** ile değişir) kokpit camında damlalar kayar. Yavaşken aşağı, hızlanınca geriye akar. Ultra kalitede damlalar arkadaki manzarayı ters gösterir. Yağmur bitince cam kurur.
 
 ## Görevler
 
