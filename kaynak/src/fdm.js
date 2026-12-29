@@ -3,7 +3,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { GND } from './airport.js';
 import { plane } from './planes.js';
 import { FT, D2R, clamp, lerp, llToWorld } from './geo.js';
-const DT = 1 / 120, IN = 0.0254;
+const DT = 1 / 120, IN = 0.0254, SPIN = 580;
 
 export class FDM {
   async init() {
@@ -16,7 +16,7 @@ export class FDM {
   // Seçili uçağın model dosyalarını sanal diske koyar (172 zaten motorun içinde)
   async prepare(P) { if (!P.files || (this.have ||= new Set()).has(P.id)) return; const M = this.M; await Promise.all(Object.entries(P.files).map(async ([to, f]) => { const r = await fetch(`./fdm/${P.fdm}/${f}`); if (!r.ok) throw new Error(f + ' ' + r.status); const d = new Uint8Array(await r.arrayBuffer()), i = to.lastIndexOf('/'); M.FS_createPath('/jsb', to.slice(0, i), true, true); try { M.FS_unlink('/jsb/' + to); } catch { /* yok */ } M.FS_createDataFile('/jsb/' + to.slice(0, i), to.slice(i + 1), d, true, true, true); })); this.have.add(P.id); }
   // Motoru havada dönerken başlatır: uçağın hareketi dondurulur, marşla devir oturur, sonra serbest bırakılır
-  spin(air) { const I = ['rate/rotational', 'rate/translational', 'position/rotational', 'position/translational'].map((k) => 'simulation/integrator/' + k), D = I.map((k) => this.g(k)); if (air) for (const k of I) this.s(k, 0); const t = this.g('fcs/throttle-cmd-norm'), n = air ? 160 : 520; this.s('fcs/throttle-cmd-norm', Math.max(t, .15)); this.s('propulsion/starter_cmd', 1); this.M._jsb_step(n); this.s('propulsion/starter_cmd', 0); this.s('fcs/throttle-cmd-norm', t); this.M._jsb_step(420); if (air) I.forEach((k, i) => this.s(k, D[i])); }
+  spin(air) { const I = ['rate/rotational', 'rate/translational', 'position/rotational', 'position/translational'].map((k) => 'simulation/integrator/' + k), D = I.map((k) => this.g(k)); if (air) for (const k of I) this.s(k, 0); const t = this.g('fcs/throttle-cmd-norm'), n = air ? SPIN - 420 : 520; this.s('fcs/throttle-cmd-norm', Math.max(t, .15)); this.s('propulsion/starter_cmd', 1); this.M._jsb_step(n); this.s('propulsion/starter_cmd', 0); this.s('fcs/throttle-cmd-norm', t); this.M._jsb_step(420); if (air) I.forEach((k, i) => this.s(k, D[i])); }
   g(p) { return this.M._jsb_get(this.ids[p] ??= this._node(p)); }
   s(p, v) { this.M._jsb_set(this.ids[p] ??= this._node(p), v); }
   // o: lat, lon, groundFt, aglFt, hdg(gerçek), kias, running, pitch, flaps
@@ -25,7 +25,7 @@ export class FDM {
     if (this._load(plane.fdm, DT) !== 1) throw new Error('Could not load the JSBSim model');
     const s = (p, v) => this.s(p, v), air = o.kias > 0;
     this.groundFt = o.groundFt;
-    s('ic/terrain-elevation-ft', o.groundFt); s('ic/lat-geod-deg', o.lat); s('ic/long-gc-deg', o.lon);
+    s('ic/terrain-elevation-ft', o.groundFt); s('ic/lat-geod-deg', o.lat); s('ic/long-gc-deg', o.lon + (air && plane.spin && o.running !== false ? 15.041 / 3600 * SPIN * DT : 0));      // spin() sırasında uçak uzayda donuk kalır, dünya altından döner; bu kadar doğudan başlat
     s('ic/psi-true-deg', o.hdg); s('ic/h-agl-ft', air ? o.aglFt : plane.icAgl); s('ic/theta-deg', air ? (o.pitch ?? 2) : plane.icTheta); s('ic/phi-deg', 0);
     s('ic/vc-kts', o.kias || 0); if (air) s('ic/gamma-deg', o.gamma ?? 0);
     if (o.wind) { const [n, e] = o.wind; s('ic/vw-mag-fps', Math.hypot(n, e)); s('ic/vw-dir-deg', ((Math.atan2(-e, -n) / D2R) + 360) % 360); s('atmosphere/wind-north-fps', n); s('atmosphere/wind-east-fps', e); }

@@ -2,6 +2,7 @@
 import { CanvasTexture, DoubleSide, MeshBasicMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { clamp, wrap180, wrap360, R2D, FT, MAGVAR } from './geo.js';
 import { plane } from './planes.js';
+import { full } from './ils.js';
 const W = 512, H = 496, F = '"Barlow Condensed",Barlow,sans-serif', G = '#3dff6a', M = '#ff5cf4', C = '#35e4ff', A = '#ffb300', R = '#ff3a2f', Y = '#e9edf0';
 const pad = (n, k) => String(Math.round(n)).padStart(k, '0');
 export class Panel {
@@ -26,7 +27,14 @@ export class Panel {
     g.save(); g.translate(cx, cy); const r = h * .43; g.strokeStyle = '#fff'; g.lineWidth = 2; for (const a of [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60]) { g.save(); g.rotate(a / R2D); g.beginPath(); g.moveTo(0, -r); g.lineTo(0, -r - (a % 30 === 0 ? 15 : 9)); g.stroke(); g.restore(); } g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -r - 1); g.lineTo(-8, -r - 14); g.lineTo(8, -r - 14); g.fill(); g.rotate(-S.phi); g.strokeStyle = Math.abs(S.phi) > .61 ? A : '#fff'; g.beginPath(); g.moveTo(0, -r + 1); g.lineTo(-9, -r + 16); g.lineTo(9, -r + 16); g.closePath(); g.stroke(); g.strokeRect(-10 - clamp(S.ny * 60, -20, 20), -r + 19, 20, 5); g.restore();
     g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 2; const k = w / 270; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * 34 * k, cy - 4 * k); g.lineTo(cx + s * 100 * k, cy - 4 * k); g.lineTo(cx + s * 100 * k, cy + 4 * k); g.lineTo(cx + s * 42 * k, cy + 4 * k); g.lineTo(cx + s * 42 * k, cy + 18 * k); g.lineTo(cx + s * 34 * k, cy + 18 * k); g.closePath(); g.fill(); g.stroke(); } g.fillRect(cx - 4 * k, cy - 4 * k, 8 * k, 8 * k); g.strokeRect(cx - 4 * k, cy - 4 * k, 8 * k, 8 * k);
   }
-  pfd(g, { S, c, mag }) {
+  // ILS ölçekleri: altta localizer, sağda glideslope. Elmas ölçeğin sonuna dayanınca içi boşalır
+  ils(g, L, cx, cy) {
+    if (!L?.rw) return; this.tx(g, `ILS ${L.rw.id.replace(/^\S+ /, '')}  ${pad(L.crs % 360 || 360, 3)}°`, 112, 70, 17, Y, 'left'); this.tx(g, `DME ${L.dme < 100 ? L.dme.toFixed(1) : Math.round(L.dme)}`, 112, 89, 17, Y, 'left'); if (L.locOk) this.tx(g, L.rw.ap, 380, 70, 17, Y, 'right');
+    const dot = (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4, 0, 7); g.stroke(); }, dia = (x, y, v, r) => { g.beginPath(); g.moveTo(x, y - (r ? 12 : 8)); g.lineTo(x + (r ? 8 : 12), y); g.lineTo(x, y + (r ? 12 : 8)); g.lineTo(x - (r ? 8 : 12), y); g.closePath(); g.strokeStyle = M; g.fillStyle = Math.abs(v) < 1 ? M : '#04060a'; g.lineWidth = 2.5; g.fill(); g.stroke(); };
+    if (L.locOk) { const y = cy + 150; for (const k of [-1, -.5, .5, 1]) dot(cx + k * 88, y); g.fillStyle = '#fff'; g.fillRect(cx - 1.5, y - 10, 3, 20); dia(cx + full(L.loc) * 88, y, L.loc, 0); }
+    if (L.gsOk) { const x = cx + 135.5; for (const k of [-1, -.5, .5, 1]) dot(x, cy + k * 88); g.fillStyle = '#fff'; g.fillRect(x - 10, cy - 1.5, 20, 3); dia(x, cy - full(L.gs) * 88, L.gs, 1); }
+  }
+  pfd(g, { S, c, mag, ils }) {
     const cy = 232; this.att(g, S, 246, cy, 250, 262, 5.4); const as = S.kias < 45 ? 45 : S.kias, y0 = 78, hh = 308;
     // hız şeridi
     g.fillStyle = '#2b3440'; g.fillRect(18, y0, 72, hh); g.save(); g.beginPath(); g.rect(18, y0, 108, hh); g.clip(); const q = 2.55; for (let v = Math.ceil((as - 64) / 10) * 10; v < as + 64; v += 10) { if (v < 30) continue; const y = cy - (v - as) * q; g.fillStyle = Y; g.fillRect(78, y - 1, 12, 2); if (v % 20 === 0) this.tx(g, v, 72, y, 22, Y, 'right'); }
@@ -41,7 +49,7 @@ export class Panel {
     if (S.agl - plane.sit < 2500) this.tx(g, Math.max(0, S.agl > 60 ? Math.round((S.agl - plane.sit) / 10) * 10 : Math.round(S.agl - plane.sit)), 246, cy + 92, 30, '#fff');
     // yön yayı ve kip satırı
     g.save(); g.beginPath(); g.rect(110, 404, 272, 92); g.clip(); g.fillStyle = '#2b3440'; g.beginPath(); g.arc(246, 590, 170, 0, 7); g.fill(); g.translate(246, 590); for (let h = 0; h < 360; h += 5) { const a = wrap180(h - mag); if (Math.abs(a) > 48) continue; g.save(); g.rotate(a / R2D); g.fillStyle = '#fff'; g.fillRect(-1, -170, 2, h % 10 ? 7 : 12); if (h % 30 === 0) this.tx(g, h / 10, 0, -146, 22); else if (h % 10 === 0) this.tx(g, h / 10, 0, -148, 14); g.restore(); } g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(246, 421); g.lineTo(238, 407); g.lineTo(254, 407); g.fill(); this.tx(g, `${pad(mag % 360 || 360, 3)} MAG`, 246, 484, 19, G);
-    g.fillStyle = '#1a212a'; g.fillRect(112, 16, 268, 40); this.tx(g, S.rev > .5 ? 'REV' : c.throttle > .93 ? 'N1' : c.throttle < .02 ? 'IDLE' : 'MANUAL', 158, 36, 22, G); this.tx(g, S.ground ? 'GROUND' : S.gear > .98 ? 'GEAR DN' : S.gear < .02 ? 'GEAR UP' : 'GEAR', 246, 36, 22, S.gear > .02 && S.gear < .98 ? A : G); this.tx(g, 'HAND FLY', 334, 36, 22, G); if (S.stallWarn > .15) this.tx(g, 'STALL', 246, 150, 40, R);
+    g.fillStyle = '#1a212a'; g.fillRect(112, 16, 268, 40); this.tx(g, S.rev > .5 ? 'REV' : c.throttle > .93 ? 'N1' : c.throttle < .02 ? 'IDLE' : 'MANUAL', 158, 36, 22, G); this.tx(g, S.ground ? 'GROUND' : S.gear > .98 ? 'GEAR DN' : S.gear < .02 ? 'GEAR UP' : 'GEAR', 246, 36, 22, S.gear > .02 && S.gear < .98 ? A : G); this.tx(g, 'HAND FLY', 334, 36, 22, G); if (S.stallWarn > .15) this.tx(g, 'STALL', 246, 150, 40, R); this.ils(g, ils, 246, cy);
   }
   nd(g, { S, mag, nav }) {
     const cx = 256, cy = 410, r = 320, NM = nav?.rng || 10, k = r / (NM * 1852), hd = S.psi; g.strokeStyle = '#fff'; g.lineWidth = 2; g.save(); g.translate(cx, cy); g.beginPath(); g.arc(0, 0, r, -Math.PI / 2 - .86, -Math.PI / 2 + .86); g.stroke();

@@ -1,3 +1,4 @@
+import { full } from './ils.js';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, FrontSide, Group, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, ShaderMaterial, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -30,7 +31,7 @@ export class Aircraft {
     const N = (k) => this.nodes.get(k); this.aiPitch = N('i/ai:Pitch'); this.aiRoll = N('i/ai:Roll'); this.cmp = N('i/cmp:Ring') || N('i/cmp:Compass'); if (old) { this.thr = N('i/Throttle'); this.mixK = N('i/Mixture'); this.carb = N('i/CarbHeat'); this.trimW = N('i/TrimWheel'); } this.key = N('i/mag:key'); for (const o of [this.aiPitch, this.aiRoll, this.cmp, this.trimW]) if (o) o.matrixAutoUpdate = false;
     this.blade = sp0.blades.map((n) => N('e/' + n)).filter(Boolean); for (const b of this.blade) b.matrixAutoUpdate = false;
     if (sp0.jet) { this.nodes.get('e/F:windows.frame')?.traverse((o) => { if (o.isMesh) { const m = this.fr = o.material.clone(); m.name = 'cerceve'; m.color.setScalar(.36); m.clearcoat = 0; m.roughness = .8; m.envMapIntensity = .3; o.material = m; } }); this.panel = new (sp0.fj ? Panel16 : Panel)(this.nodes); this.scrN = this.panel.scr.length; }
-    this.compact(new Set([...this.anim.map((a) => a.o), this.aiPitch, this.aiRoll, this.cmp, this.thr, this.mixK, this.carb, this.trimW, this.key, ...this.blade, ...[].concat(sp0.glass).map((n) => N('e/' + n))].filter(Boolean)));
+    this.compact(new Set([...this.anim.map((a) => a.o), this.aiPitch, this.aiRoll, this.cmp, this.thr, this.mixK, this.carb, this.trimW, this.key, ...(this.flags = [1, 2].flatMap((i) => [['NAV', 0], ['GS_out_of_range', 1], ['TO', 2], ['GS_in_range', 3], ['FR', 4]].map(([n, k]) => ({ o: N(`i/vor${i}:${n}`), k }))).filter((f) => f.o)).map((f) => f.o), ...this.blade, ...[].concat(sp0.glass).map((n) => N('e/' + n))].filter(Boolean)));
     if (sp0.ab) this.model.add(this.flame = flame(sp0.ab));
     this.disc = new Mesh(new CircleGeometry(sp0.disc[3], 64), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { a: { value: 0 }, w: { value: 0 }, L: { value: 1 }, nB: { value: sp0.disc[4] }, R: { value: sp0.disc[3] } }, vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
@@ -56,7 +57,7 @@ varying vec2 v; uniform float a,w,L,nB,R; void main(){
     P['b737/controls/flight/spoilers-lever-pos'] = c.spoiler || c.autoSp ? 6 : S.gear > .5 ? 1 : 0; P['b737/controls/gear/lever'] = c.gear ? 1 : 0; const I = this.i; I.th = lerp(I.th ?? c.throttle, c.rev ? 0 : c.throttle, 1 - Math.exp(-dt / .15)); P['controls/engines/engine[0]/throttle'] = P['controls/engines/engine[1]/throttle'] = I.th; P['controls/engines/engine[0]/cutoff'] = P['controls/engines/engine[1]/cutoff'] = c.magnetos ? 0 : 1;
     P['controls/flight/flaps'] = c.flaps; P['controls/flight/elevator-trim'] = c.trim * .12; P['controls/flight/rudder'] = c.rudder; P['controls/gear/brake-parking'] = c.parking ? 1 : 0; P['systems/hydraulic/elevator-manual'] = c.elevator; P['systems/hydraulic/aileron-manual'] = c.aileron; P['orientation/heading-magnetic-deg'] = mag;
     if (this.nt !== night) { this.nt = night; if (!this.im) { this.im = new Map(); this.int.traverse((o) => { if (o.isMesh && o.material.name !== 'ekran') this.im.set(o.material, o.material.color.clone()); }); if (this.fr) this.im.set(this.fr, this.fr.color.clone()); } for (const [m, q] of this.im) m.color.copy(q).multiplyScalar(night ? .3 : 1); }
-    this.panel.update(dt, { S, c, mag, nav: this.nav }, night ? .02 / Math.max(exposure, .001) * 20 : 1.5 / exposure * 3);
+    this.panel.update(dt, { S, c, mag, nav: this.nav, ils: this.ils }, night ? .02 / Math.max(exposure, .001) * 20 : 1.5 / exposure * 3);
   }
   // F-16'ya özgü hareketler
   fighter(dt, S, c, mag, night, exposure) {
@@ -101,6 +102,10 @@ varying vec2 v; uniform float a,w,L,nB,R; void main(){
       P['controls/engines/engine[0]/throttle'] = c.throttle; P['controls/engines/engine[0]/mixture'] = c.mixture < 0 ? 1 : c.mixture; P['controls/engines/engine[0]/propeller-pitch'] = c.prop ?? 1; P['sim/model/c182s/cockpit/flaps-lever'] = c.flaps; P['fdm/jsbsim/fcs/rudder-pos-norm'] = S.rud; P['/params/key'] = c.magnetos; P['instrumentation/altimeter/setting-inhg'] = 29.92;
       this.pk = (this.pk ?? 1) + clamp((c.parking ? 1 : 0) - (this.pk ?? 1), -dt * 2, dt * 2); P['/params/parking'] = this.pk; for (const q of ['lighting/strobe', 'lighting/nav-lights', 'lighting/beacon', 'engines/engine/master-alt', 'engines/engine/master-bat', 'switches/AVMBus1', 'switches/AVMBus2']) P['controls/' + q] = 1; P['controls/lighting/landing-lights'] = night ? 1 : 0;
       P['gear/gear/steering-norm'] = S.steer / 11; for (let i = 0; i < 3; i++) P[`gear/gear[${i}]/compression-norm`] = S.comp[i];
+    }
+    if (!this.spec.jet) { // VOR göstergeleri: ibreler ILS sapmasını, halka pist yönünü gösterir; sinyal yoksa kırmızı bayrak görünür
+      const L = this.ils, ok = !!L?.locOk, gk = !!L?.gsOk; I.loc = (I.loc ?? 0) + ((ok ? full(L.loc) : 0) - (I.loc ?? 0)) * k(.35); I.gsd = (I.gsd ?? 0) + ((gk ? full(L.gs) : 0) - (I.gsd ?? 0)) * k(.35); P['../../params/nav-heading-needle-deflection'] = I.loc * 10; P['../../params/nav-gs-needle-deflection'] = I.gsd; P['../../params/nav-radial-selected'] = L?.rw ? L.crs : 0;
+      for (const f of this.flags) f.o.visible = f.k === 0 ? !ok : f.k === 1 ? !gk : f.k === 2 ? ok : f.k === 3 ? gk : false;
     }
     const M = new Matrix4(), T = new Matrix4();
     for (const a of this.anim) {

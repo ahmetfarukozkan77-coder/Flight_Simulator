@@ -65,6 +65,17 @@ Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S, Boeing 737-800 vey
 - Uçuşta **Esc > Map and route** ile varışı değiştirebilir veya başka bir noktaya geçebilirsin.
 - **J** yalnızca kareleri gizler. **H** göstergeleri azaltır, ikinci basışta etiketler ve kareler dahil hepsini gizler.
 
+## ILS ile iniş
+
+Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden açılır. Frekans girmek gerekmez.
+
+- **Cessna 172 ve 182:** Yön göstergelerindeki dikey ibre pist eksenini, yatay ibre süzülüş yolunu gösterir. İbre sağdaysa pist sağdadır, sağa dön. Yatay ibre yukarıdaysa alçaksın, alçalmayı azalt. İkisi ortadaysa doğru yoldasın.
+- **737:** Ana ekranda, ufuk göstergesinin altında ve sağında iki mor elmas vardır. Aynı biçimde okunur. Sol üstte pist, yön ve mesafe (DME) yazar.
+- **Kırmızı NAV ya da GS bayrağı:** sinyal yok. Eksen sinyali yaklaşık 18, süzülüş sinyali 10 deniz milinden alınır.
+- Tam sapma yatayda 2,5°, dikeyde 0,7°dir. Süzülüş açısı 3°dir.
+- Oyunda her pistte ILS vardır. Gerçekte küçük pistlerin çoğunda yoktur.
+- F-16'da ILS göstergesi yoktur.
+
 ## Görevler
 
 Ana ekranda **Missions**'a bas, bir kart seç, **Start mission** de. Uçak, hava, saat ve konum kendiliğinden kurulur. Görevden çıkınca kendi ayarların geri gelir.
