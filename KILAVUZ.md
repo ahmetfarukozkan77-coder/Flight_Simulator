@@ -39,7 +39,7 @@ Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S, Boeing 737-800 vey
 - **İniş:** Uzaktan yavaşla. 200 kt altında flap 5 ve 15, sonra **L** ile tekerler, 175 kt altında flap 30. Yaklaşma 140 kt, gaz %44 civarı. 30 ft'te gazı kes, burnu 2-3° kaldır.
 - **Durma:** Teker değince kanat frenleri kendiliğinden kalkar. **Ctrl** basılı kalırsa ters itki açılır, **B** ile frenle.
 - **X** havada hız frenini açar / kapatır. Xbox kolunda tekerler yön sağ, hız freni RB + Y, ters itki yerde B basılı.
-- Ekranlar çalışır: hız, irtifa, ufuk, rota haritası, motorlar. MCP (üst sıra) ve CDU yalnızca gösterir. Otopilot yok.
+- Ekranlar çalışır: hız, irtifa, ufuk, rota haritası, motorlar. MCP (üst sıra) otopilotu kumanda eder, CDU yalnızca gösterir.
 
 ### F-16C
 
