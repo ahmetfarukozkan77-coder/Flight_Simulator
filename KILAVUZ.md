@@ -76,6 +76,26 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 - Oyunda her pistte ILS vardır. Gerçekte küçük pistlerin çoğunda yoktur.
 - F-16'da ILS göstergesi yoktur.
 
+## 737 otopilotu
+
+400 feet'in üstünde **Z**'ye bas. Rota yakınsa rotayı izler, değilse yönünü korur. Otomatik gaz da açılır. **O** paneli açar, düğmelere ve sayılara fareyle de basabilirsin. Kokpitteki gerçek düğmeler de tıklanır, sayılar üstünde fare tekerleğiyle değişir.
+
+| Düğme | Klavye | Ne yapar |
+|---|---|---|
+| CMD | Z | Otopilotu açar, kapatır |
+| HDG SEL | 1 | Seçili yöne döner ( , ve . ile değişir) |
+| LNAV | 2 | Haritada çizdiğin rotayı izler |
+| ALT HOLD | 3 | Bulunduğun irtifada kalır |
+| LVL CHG | 4 | Seçili irtifaya tırmanır ya da alçalır ( - ve = ile değişir) |
+| A/T | 5 | Seçili hızı gazla tutar ( [ ve ] ile değişir) |
+
+- **İrtifa değiştirmek:** önce sayıyı değiştir, sonra LVL CHG'ye bas. Varınca kendiliğinden ALT HOLD olur.
+- **Kumandaya dokununca** otopilot bırakır ve siren çalar. Gaza dokunursan yalnızca otomatik gaz bırakır.
+- Flap ya da takım açıkken hız, izin verilen sınırı geçmez. Seçtiğin sayı büyük olsa da sınırda tutar.
+- **Xbox:** RB + yön tuşu yukarı açar, kapatır. RB + yön tuşu sağ paneli seçer: sağ sol gezer, yukarı aşağı değiştirir, A basar, B kapatır.
+- **Telefon:** sağ üstteki **Autopilot** düğmesi paneli açar. Telefonu belirgin eğersen kontrol sana geçer.
+- Otopilot kendi iniş yapmaz ve ILS süzülüşünü izlemez. Son yaklaşmada kumandayı al.
+
 ## Görevler
 
 Ana ekranda **Missions**'a bas, bir kart seç, **Start mission** de. Uçak, hava, saat ve konum kendiliğinden kurulur. Görevden çıkınca kendi ayarların geri gelir.

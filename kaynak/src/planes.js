@@ -37,7 +37,7 @@ export const PLANES = {
   },
   b738: {
     id: 'b738', name: 'Boeing 737-800', short: '737', tag: 'Airliner', text: 'Twin-jet airliner. Raise the gear and flaps after takeoff, plan the descent early.', spec: [['Engines', '2 × 27,300 lbf'], ['Top speed', '340 kt'], ['Climb rate', '3,500 ft/min'], ['Runway', '6,000 ft+']],
-    jet: true, yd: true, dir: './models/b738/', anim: A738, fdm: 'b738', files: { 'aircraft/b738/b738.xml': 'b738.xml', 'engine/CFM56.xml': 'CFM56.xml', 'engine/direct737.xml': 'direct737.xml' }, vrp: [779.92, 0, 3.09], pitch: 0, z: 0, icAgl: 9.3, icTheta: -.5, sit: 8.2, fuel: 8000, rig: 0, fi: true,
+    jet: true, ap: true, yd: true, dir: './models/b738/', anim: A738, fdm: 'b738', files: { 'aircraft/b738/b738.xml': 'b738.xml', 'engine/CFM56.xml': 'CFM56.xml', 'engine/direct737.xml': 'direct737.xml' }, vrp: [779.92, 0, 3.09], pitch: 0, z: 0, icAgl: 9.3, icTheta: -.5, sit: 8.2, fuel: 8000, rig: 0, fi: true,
     k: 4.3, body: 21, wr: .57, tdk: 1.3, mix: () => 1,
     flaps: [0, .125, .375, .625, .875, 1], flapT: ['Up', '1', '5', '15', '30', '40'], vfe: (f) => f > .9 ? 165 : f > .65 ? 175 : f > .4 ? 200 : f > .02 ? 250 : 999, vs: T([[0, 141], [.375, 122], [.875, 109], [1, 104]]),
     v: { rot: 135, climb: '165–180', app: 140, vne: 340, fly: 220, thr: .445, trim: .21, fin: 145, finThr: .436, finFlap: .875, finTrim: .185, finD: 9000, toTrim: .14, toFlap: .375, final: 160, turb: '220–250', gear: 270 }, rpmMax: 2700,
