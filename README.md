@@ -53,7 +53,7 @@ Yavaş çalışırsa laptopu prize tak ve **Settings > Graphics quality > Low** 
 
 - Hesap, şifre ya da ödeme istemez. Reklam ve takip kodu yoktur.
 - Kendi bilgisayarından çalıştırırsan, `server.mjs` yalnızca senin bilgisayarından erişilebilen küçük bir sunucudur (`127.0.0.1`). Dışarıdan bağlanılamaz.
-- İnternetten yalnızca harita, yükseklik, kıyı ve hava durumu verisi alır (Google/Cesium, USGS, AWS, EOX, NOAA/NWS).
+- İnternetten yalnızca harita, yükseklik, kıyı, yol ve hava durumu verisi alır (Google/Cesium, USGS, AWS, EOX, OpenFreeMap, NOAA/NWS).
 - Ayarlar tarayıcında, indirilen yedek harita parçaları `onbellek` klasöründe durur. İkisi de silinebilir.
 
 Gerçek uçuş eğitiminin yerine geçmez.

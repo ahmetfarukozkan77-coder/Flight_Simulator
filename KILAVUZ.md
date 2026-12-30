@@ -110,6 +110,14 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 
 Yağmurlu havada (**N** ile değişir) kokpit camında damlalar kayar. Yavaşken aşağı, hızlanınca geriye akar. Ultra kalitede damlalar arkadaki manzarayı ters gösterir. Yağmur bitince cam kurur.
 
+## Gece uçuşu
+
+Uçuş planında saati `Night` seç. Sokak lambaları gerçek yolları izler: yakında bütün sokaklar, uzakta ana yollar ve şehir kümeleri görünür. Yol verisi uçarken OpenStreetMap'ten (OpenFreeMap) iner, anahtar gerekmez. İnternet yoksa eski, basit şehir ışıkları kullanılır.
+
+- Yıldızlar gerçek konumlarında. Büyük şehirlerin üstünde ışık kirliliği yüzünden azalır, kırsalda çoğalır.
+- Seyir ışıkları, kırmızı tepe lambası ve beyaz çakarlar gövdeye de vurur.
+- Kasarsa grafik kalitesini `Low` yap: yakındaki sokak lambası alanı küçülür, parlama kapanır.
+
 ## Görevler
 
 Ana ekranda **Missions**'a bas, bir kart seç, **Start mission** de. Uçak, hava, saat ve konum kendiliğinden kurulur. Görevden çıkınca kendi ayarların geri gelir.
