@@ -30,16 +30,37 @@ for (const r of RW) {
 }
 export const getRunway = (id) => runways.find((r) => r.id === id);
 const MARG = 45, OVER = 90;             // düzleştirilen kenar payı (m)
-// Pist üzerindeyse kesin MSL yükseklik (m), değilse null
+// Kesişen pistler: iki eksenin buluştuğu yerde ortak yükseklik seçilir, her pistin profili o noktadan geçer. Pist başları yerinden oynamaz:
+// başa yakın olan pist az, uzak olan çok uyar. Böylece bir pistte giderken ötekinin üstünden basamaksız geçilir.
+const JOIN = 90;                        // pist başının öteki pistten etkilenmediği uzaklık (m)
+for (const s of strips) { s.prof = [[0, s.ea], [s.len, s.eb]]; s.near = []; }
+const line = (s, al) => s.ea + (s.eb - s.ea) * clamp(al / s.len, 0, 1);
+strips.forEach((s, i) => { for (let k = i + 1; k < strips.length; k++) {
+  const q = strips[k]; if (q.ap !== s.ap && s.A.distanceTo(q.A) > 9000) continue; const det = s.dir.x * q.dir.z - s.dir.z * q.dir.x, bx = q.A.x - s.A.x, bz = q.A.z - s.A.z;
+  const hit = (a, b) => [0, .125, .25, .375, .5, .625, .75, .875, 1].some((f) => { const al = -OVER + f * (a.len + 2 * OVER), x = a.A.x + a.dir.x * al - b.A.x, z = a.A.z + a.dir.z * al - b.A.z, u = x * b.dir.x + z * b.dir.z, v = Math.abs(x * b.right.x + z * b.right.z); return u > -OVER - 60 && u < b.len + OVER + 60 && v < a.W / 2 + b.W / 2 + 2 * MARG; });
+  const a = Math.abs(det) > .02 ? (bx * q.dir.z - bz * q.dir.x) / det : NaN, b = Math.abs(det) > .02 ? (bx * s.dir.z - bz * s.dir.x) / det : NaN, on = a > -OVER && a < s.len + OVER && b > -OVER && b < q.len + OVER; if (!on && !hit(s, q) && !hit(q, s)) continue; s.near.push(q); q.near.push(s); if (!on) continue;
+  const ws = clamp(Math.min(a, s.len - a), 0, 1e4), wq = clamp(Math.min(b, q.len - b), 0, 1e4), hs = line(s, a), hq = line(q, b), H = ws + wq > 1 ? hs + (hq - hs) * ws / (ws + wq) : (hs + hq) / 2;
+  if (ws > 1) s.prof.push([a, H]); if (wq > 1) q.prof.push([b, H]); 
+} });
+for (const s of strips) s.prof.sort((a, b) => a[0] - b[0]);
+// Bir pistin kendi ekseni boyunca yüksekliği
+const level = (s, al) => { const P = s.prof; if (al <= 0) return s.ea; if (al >= s.len) return s.eb; let i = 1; while (P[i][0] < al) i++; const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (al - a[0]) / (b[0] - a[0]) : 1); };
+const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const part = [];                        // o noktayı kapsayan pistler: [pist, eksendeki yer, yandan uzaklık]
+// Pist üzerindeyse kesin MSL yükseklik (m), değilse null. Pistlerin üst üste geldiği yerde ağırlıklı ortalama: her yönde süreklidir
 export function runwayMsl(x, z) {
-  let best = null, bw = 0;
+  let n = 0;
   for (const s of strips) {
-    const dx = x - s.A.x, dz = z - s.A.z, along = dx * s.dir.x + dz * s.dir.z, side = Math.abs(dx * s.right.x + dz * s.right.z);
-    if (along < -OVER || along > s.len + OVER || side > s.W / 2 + MARG) continue;
-    const h = s.ea + (s.eb - s.ea) * clamp(along / s.len, 0, 1), w = 1 / (1 + Math.max(0, side - s.W / 2));
-    if (w > bw) { bw = w; best = h; }
+    const dx = x - s.A.x, dz = z - s.A.z, along = dx * s.dir.x + dz * s.dir.z; if (along < -OVER || along > s.len + OVER) continue; const side = Math.abs(dx * s.right.x + dz * s.right.z); if (side > s.W / 2 + MARG) continue;
+    const p = part[n] ||= [null, 0, 0]; p[0] = s; p[1] = along; p[2] = side; n++;
   }
-  return best;
+  if (!n) return null; if (n === 1) return level(part[0][0], part[0][1]); let H = 0, W = 0;
+  for (let i = 0; i < n; i++) {
+    const [s, al, sd] = part[i], out = Math.max(0, -al, al - s.len); let w = (ease(1 - (sd - s.W / 2) / MARG) ** 2 + 1e-7) * (ease(1 - out / OVER) + 1e-7);
+    for (let k = 0; k < n; k++) if (k !== i) { const [q, aq, sq] = part[k], d = Math.hypot(Math.min(Math.abs(aq), Math.abs(aq - q.len)), Math.max(0, sq - q.W / 2)); w *= ease(d / JOIN) + 1e-9; }
+    H += w * level(s, al); W += w;
+  }
+  return H / W;
 }
 // Pist çevresinde açık tutulan alan. Harita ağı uzakta kabadır ve pistleri düz çizgi saydığımız için tümsekli pistlerde
 // (ör. KFKL, ortası uçlarından 3 m yüksek) ağ, pistin üstüne taşabilir. Dönen değer: bu noktada zeminin çıkabileceği en yüksek MSL (m), yoksa null.
@@ -59,13 +80,26 @@ export function nearestRunway(pos, hdg) {
   for (const r of runways) { const d = pos.distanceTo(r.thr) + Math.abs(((hdg - r.hdg + 540) % 360) - 180) * 60; if (d < bd) { bd = d; b = r; } }
   return b;
 }
-function strip(s, w0, w1, a0, a1, lift, seg = 24, uv = true) {
-  const P = [], T = [], I = [];
-  for (let i = 0; i <= seg; i++) for (const k of [0, 1]) {
-    const al = a0 + (a1 - a0) * i / seg, sd = k ? w1 : w0, x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd;
-    P.push(x, yOfMsl(x, z, s.ea + (s.eb - s.ea) * clamp(al / s.len, 0, 1)) + lift, z); T.push(k, i / seg);
+// Çizilen pistin noktaları: kesişme yakınında sık, uzakta seyrek. Kaplama, boya ve kenar aynı noktaları paylaşır, böylece biri ötekinin içine batmaz
+function grid(s) {
+  if (s.st) return; const A = [-OVER, -60, 0, s.len, s.len + OVER, s.len + 60]; for (let i = 1; i < 24; i++) A.push(s.len * i / 24); s.cols = [-s.W / 2, s.W / 2]; s.joint = s.near.length > 0;
+  if (s.joint) {
+    for (const [al] of s.prof) A.push(al); for (const q of s.near) { let lo = 1e9, hi = -1e9; for (let al = -OVER; al <= s.len + OVER; al += 5) { const x = s.A.x + s.dir.x * al - q.A.x, z = s.A.z + s.dir.z * al - q.A.z, u = x * q.dir.x + z * q.dir.z, v = Math.abs(x * q.right.x + z * q.right.z); if (u > -OVER - 60 && u < q.len + OVER + 60 && v < q.W / 2 + s.W / 2 + MARG + 20) { lo = Math.min(lo, al); hi = Math.max(hi, al); } } if (hi < lo) continue; const n = Math.ceil((hi - lo) / clamp((hi - lo) / 70, 6, 20)); for (let i = 0; i <= n; i++) A.push(lo + (hi - lo) * i / Math.max(1, n)); }
+    const m = clamp(Math.ceil(s.W / 8), 2, 8); s.cols = Array.from({ length: m + 1 }, (_, k) => -s.W / 2 + s.W * k / m);
   }
-  for (let i = 0; i < seg; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  A.sort((x, y) => x - y); s.st = A.filter((v, i) => !i || v - A[i - 1] > .5 || v === 0 || v === s.len); if (!s.joint) return;
+  s.Y = s.st.map((al) => s.cols.map((sd) => { const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd; return yOfMsl(x, z, runwayMsl(x, z) ?? level(s, al)); }));
+}
+// Kaplamanın o noktadaki yüksekliği (dünya y'si)
+function top(s, al, sd) {
+  const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd; if (!s.joint || Math.abs(sd) > s.W / 2 + .01 || al < s.st[0] || al > s.st[s.st.length - 1]) return yOfMsl(x, z, runwayMsl(x, z) ?? level(s, al));
+  let i = 1; while (i < s.st.length - 1 && s.st[i] < al) i++; const m = s.cols.length - 1, c = clamp((sd + s.W / 2) / s.W * m, 0, m), k = Math.min(m - 1, c | 0), g = c - k, f = (al - s.st[i - 1]) / (s.st[i] - s.st[i - 1] || 1), r = (R) => R[k] * (1 - g) + R[k + 1] * g; return r(s.Y[i - 1]) * (1 - f) + r(s.Y[i]) * f;
+}
+// back: öteki pist başından ölçülür (sayılar ve eşik çizgileri için)
+function strip(s, w0, w1, a0, a1, lift, back) {
+  grid(s); const P = [], T = [], I = [], X = back ? s.st.map((v) => s.len - v).reverse() : s.st, L = [a0, ...X.filter((v) => v > a0 + .3 && v < a1 - .3), a1], C = [w0, ...s.cols.filter((v) => v > w0 + .05 && v < w1 - .05), w1]; if (w1 - w0 > s.W + 60) C.splice(1, 0, (w0 - s.W / 2) / 2), C.splice(C.length - 1, 0, (w1 + s.W / 2) / 2); const n = C.length;
+  for (const al of L) for (const sd of C) { const l = back ? s.len - al : al, q = back ? -sd : sd; P.push(s.A.x + s.dir.x * l + s.right.x * q, top(s, l, q) + lift, s.A.z + s.dir.z * l + s.right.z * q); T.push((sd - w0) / (w1 - w0), (al - a0) / (a1 - a0)); }
+  for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, b = a + n; I.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(T), 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -101,18 +135,19 @@ export class Airports {
 function buildStrip(s, i, aniso, conc, mat) {
   const g = new Group(), lights = [];
   {
-    const cross = i % 2 && strips[i - 1]?.ap === s.ap, lift = (cross ? .02 : .04) + (i % 9) * .002, t = conc.clone(); t.repeat.set(1, s.len / 46); t.needsUpdate = true;
+    const over = s.near.filter((q) => q.ap === s.ap && (q.W - s.W || q.len - s.len || strips.indexOf(s) - strips.indexOf(q)) > 0), cross = over.length > 0, lift = (cross ? .02 : .04) + (i % 9) * .002, t = conc.clone(); t.repeat.set(1, s.len / 46); t.needsUpdate = true;
     const base = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, s.len, lift), new MeshBasicMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -1 - (cross ? 0 : 1), polygonOffsetUnits: -4 })); g.add(base);
     const sh = new Mesh(strip(s, -s.W / 2 - 7, s.W / 2 + 7, -60, s.len + 60, lift - .03), new MeshBasicMaterial({ color: 0x3a3a39, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 })); sh.renderOrder = -1; g.add(sh);
     const L = Math.min(600, s.len * .45), prec = !!s.lights;
-    const m0 = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, L, lift + .02, 8), new MeshBasicMaterial({ map: markTex(s.names[0], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m0.renderOrder = 2; g.add(m0);
-    const rev = { ...s, A: s.B, ea: s.eb, eb: s.ea, dir: s.dir.clone().negate(), right: s.right.clone().negate() };
-    const m1 = new Mesh(strip(rev, -s.W / 2, s.W / 2, 0, L, lift + .02, 8), new MeshBasicMaterial({ map: markTex(s.names[1], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m1.renderOrder = 2; g.add(m1);
+    const m0 = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, L, lift + .02), new MeshBasicMaterial({ map: markTex(s.names[0], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m0.renderOrder = 2; g.add(m0);
+    const m1 = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, L, lift + .02, true), new MeshBasicMaterial({ map: markTex(s.names[1], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m1.renderOrder = 2; g.add(m1);
     // orta bölüm: kenar + merkez çizgisi
     const white = new MeshBasicMaterial({ color: 0xe6e5de, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    for (const k of [-1, 1]) g.add(new Mesh(strip(s, k * (s.W / 2 - .8) - .45, k * (s.W / 2 - .8) + .45, L, s.len - L, lift + .02, 12), white));
-    for (let y = L + 10; y < s.len - L - 36; y += 61) g.add(new Mesh(strip(s, -.45, .45, y, y + 36, lift + .02, 1), white));
-    const at = (al, sd, h) => { const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd; return new Vector3(x, yOfMsl(x, z, s.ea + (s.eb - s.ea) * clamp(al / s.len, 0, 1)) + h, z); };
+    // Kesişmede yalnızca büyük pistin çizgileri sürer
+    const free = (a, b, sd) => { if (!cross) return [[a, b]]; const O = []; let st = null; for (let al = a; ; al = Math.min(b, al + 2)) { const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd, hid = over.some((q) => { const dx = x - q.A.x, dz = z - q.A.z, u = dx * q.dir.x + dz * q.dir.z; return u > -2 && u < q.len + 2 && Math.abs(dx * q.right.x + dz * q.right.z) < q.W / 2 + 1; }); if (hid) { if (st !== null && al - st > 1) O.push([st, al - 2]); st = null; } else st ??= al; if (al >= b) { if (st !== null && b - st > 1) O.push([st, b]); return O; } } };
+    for (const k of [-1, 1]) for (const [a, b] of free(L, s.len - L, k * (s.W / 2 - .8))) if (b - a > 1) g.add(new Mesh(strip(s, k * (s.W / 2 - .8) - .45, k * (s.W / 2 - .8) + .45, a, b, lift + .02), white));
+    for (let y = L + 10; y < s.len - L - 36; y += 61) for (const [a, b] of free(y, y + 36, 0)) if (b - a > 1) g.add(new Mesh(strip(s, -.45, .45, a, b, lift + .02), white));
+    const at = (al, sd, h) => { const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd; return new Vector3(x, top(s, al, sd) + h, z); };
     for (let y = 0; y <= s.len; y += 60) for (const k of [-1, 1]) lights.push({ p: at(y, k * (s.W / 2 + 2), .5), c: y > s.len - 610 || y < 610 ? [1, .78, .4] : [1, .93, .8], s: 1 });
     for (let k = -9; k <= 9; k++) { const q = k / 9 * s.W / 2; lights.push({ p: at(-2, q, .4), c: [.15, 1, .35], s: 1, d: s.dir.clone().negate(), c2: [1, .1, .08] }); lights.push({ p: at(s.len + 2, q, .4), c: [.15, 1, .35], s: 1, d: s.dir.clone(), c2: [1, .1, .08] }); }
     if (s.lights) for (const e of [0, 1]) {                     // süzülme açısı ışıkları, solda

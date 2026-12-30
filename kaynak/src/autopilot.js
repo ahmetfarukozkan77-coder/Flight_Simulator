@@ -33,8 +33,10 @@ export class Autopilot {
     if (this.app.follow && this.dist(S, this.app.follow.rt) < 4000) { this.lat = 'lnav'; this.rt = null; } else { this.lat = 'hdg'; if (!this.own.hdg) s.hdg = Math.round(wrap360(S.psi * R2D + MAGVAR)) || 360; }
     if ((S.fpm > 400 && s.alt > S.msl + 250) || (S.fpm < -400 && s.alt < S.msl - 250)) this.lvl(S); else this.level(S.msl + S.fpm * .06);
   }
+  // Yaklaşmada rüzgâr payı: karşı rüzgârın yarısı ve hamle farkı, en çok 10 kt. Yere yaklaşınca kesilen rüzgâr uçağı çökertmesin
+  gust() { const w = this.app.wx, r = this.rw(); if (!w || !r) return 0; return clamp((w.wind || 0) * Math.max(0, Math.cos((w.windDir - r.hdg) * D2R)) / 2 + Math.max(0, (w.gust || 0) - w.wind) - 3, 0, 10); }
   // APP'i bırakır: pist yönünü ve o anki irtifayı korur
-  cancel(S) { this.app1 = false; this.fl = 0; if (this.lat === 'loc') { this.lat = 'hdg'; this.sel.hdg = Math.round(wrap360(S.psi * R2D + MAGVAR)) || 360; } if (this.ver === 'gs') this.level(S.msl + S.fpm * .06); }
+  cancel(S) { this.app1 = false; this.fl = 0; if (this.f) this.f.push = 0; if (this.lat === 'loc') { this.lat = 'hdg'; this.sel.hdg = Math.round(wrap360(S.psi * R2D + MAGVAR)) || 360; } if (this.ver === 'gs') this.level(S.msl + S.fpm * .06); }
   level(ft) { this.ver = 'alt'; this.cap = false; this.hold = ft; }
   lvl(S) { this.ver = 'lvl'; this.up = this.sel.alt > S.msl; this.tgt = this.sel.alt; }
   release(byHand, why) { if (!this.on) return; this.on = false; this.app.input.bk = null; if (!this.at) this.atm = ''; this.app.audio.once('apoff', byHand ? .4 : .55); if (why) this.app.ui.alert(why, 1, 4000); this.say('Autopilot off · You have control', 2200); }
@@ -65,7 +67,7 @@ export class Autopilot {
     if (!this.on) { f.ap = 0; f.ai = f.ec = undefined; } if (!(this.on || this.at)) { this.f = null; return; }
     // süzülmüş ölçümler: hız, hızlanma (kt/s), hücum açısı payı
     f.v += (S.kias - f.v) * lp(.8); { const q = clamp((S.ktas - f.t) / dt, -12, 12); f.vd += (q - f.vd) * lp(1.4); f.vs = (f.vs ?? 0) + (q - (f.vs ?? 0)) * lp(2.2); f.vv = (f.vv ?? S.kias) + (S.kias - (f.vv ?? S.kias)) * lp(1.6); } f.t = S.ktas; f.a += (S.theta - ga - f.a) * lp(1.6);
-    const [lo, hi] = this.range(S, c), vt = this.vt = clamp(this.sel.spd, lo, Math.max(lo, hi)), pot = ga + f.vd * KT / G, vdc = clamp((vt - f.v) * .11, -1.6, 1.6); let gc = null;
+    const [lo, hi] = this.range(S, c), vt = this.vt = clamp(this.sel.spd + (this.on && this.ver === 'gs' ? this.gust() : 0), lo, Math.max(lo, hi)), pot = ga + f.vd * KT / G, vdc = clamp((vt - f.v) * .11, -1.6, 1.6); let gc = null;
     if (this.on) {
       // yatay: istenen yatış açısı
       const Vg = Math.max(55, S.gs * KT), A = this.app1 || this.lat === 'loc' || this.ver === 'gs' ? this.approach(S, Vg) : null, gs = this.ver === 'gs' && A; if (gs && this.ground(dt, S, c, f, A)) return;
@@ -74,16 +76,17 @@ export class Autopilot {
       const gv = (tgt) => { const e = (tgt - S.msl) * FT, a = Math.abs(e); return Math.sign(e) * Math.min(a * .11, Math.sqrt(2 * .065 * G * a)); };
       if (this.ver === 'lvl') { this.altT = (this.altT || 0) - dt; if (this.tgt !== this.sel.alt && this.altT < 0) { this.tgt = this.sel.alt; this.up = this.tgt > S.msl; } gc = clamp(pot - vdc * KT / G, this.up ? .4 * D2R : -7 * D2R, this.up ? 14 * D2R : -.5 * D2R); const vs = gv(this.tgt); if (this.up ? vs < V * Math.sin(ga) && ga > 0 || this.tgt - S.msl < 60 : vs > V * Math.sin(ga) && ga < 0 || S.msl - this.tgt < 60) { this.level(this.tgt); this.cap = true; } }
       if (this.ver === 'alt') { gc = Math.asin(clamp(gv(this.hold) / V, -.12, .12)); if (Math.abs(this.hold - S.msl) < 60) this.cap = false; if (f.v < lo - 6) gc = Math.min(gc, pot - clamp((lo - f.v) * .11, 0, 1.6) * KT / G); }     // itki yetmezse irtifayı değil hızı korur
-      if (gs) { // süzülüş hattı, 50 feet'te palye
-        let vs = -Vg * Math.tan(SL) - clamp(A.e * .14, -3.2, 3.2); const hf = A.h / FT; if (!this.fl && hf < 58) this.fl = 1; if (this.fl) { const q = -(Math.max(0, hf) / 5 + 2) * FT; vs = Math.max(vs, q); } gc = Math.asin(clamp((vs + (this.fl ? clamp(vs - S.fpm / 60 * FT, -1, 4) * 1.15 : 0)) / V, -.12, .08));
+      const vz = S.fpm / 60 * FT; f.az = (f.az ?? 0) + (clamp((vz - (f.vz ?? vz)) / dt, -12, 12) - (f.az ?? 0)) * lp(.22); f.vz = vz; let flare = null;
+      if (gs) { // süzülüş hattı, 50 feet'te palye; hamle uçağı bastırırsa palye daha yüksekte başlar
+        let vs = -Vg * Math.tan(SL) - clamp(A.e * .14, -3.2, 3.2); const hf = A.h / FT, q = -(Math.max(0, hf) / 5.4 + 1.8) * FT; if (!this.fl && (hf < 58 || (hf < 130 && vz < q - .3))) this.fl = 1; if (this.fl) { vs = Math.max(vs, q); flare = clamp((vs - vz) * 1.3 - vz * .2 * (vz < 0 ? 1 : 0), hf > 20 ? -2.2 : -.6, 6); } gc = Math.asin(clamp((vs + (this.fl ? clamp(vs - vz, -1, 4) * 1.15 : 0)) / V, -.12, .08));
         if (!this.cfg && hf < 1000 && (S.flap < .6 || c.gear < 1)) { this.cfg = 1; this.app.ui.alert(c.gear < 1 ? 'Gear is up' : 'Flaps are not set for landing', 1, 5000); }
       }
-      f.gc = f.gc === null ? ga : mv(f.gc, gc, (gs && this.fl ? .4 : .14) * G / V * dt); const th = clamp(f.gc + f.a + (1 / Math.max(.7, Math.cos(S.phi)) - 1) * .06, -10 * D2R, 20 * D2R), ke = clamp((220 / Math.max(110, S.kias)) ** 2, .45, 2.4), et = th - S.theta;
-      f.iq = clamp(f.iq + et * .12 * ke * dt, -.3, .3); const el = clamp(-(et * 2.6 - S.qr * 1.7) * ke - f.iq, -.7, .7); c.elevator = f.ec = mv(f.ec ?? c.elevator, el, 2.5 * dt); f.el += (c.elevator - f.el) * lp(1); c.trim = clamp(c.trim + clamp(f.el, -.4, .4) * .12 * dt, -.6, .6); f.tr = c.trim; f.ap = 1; inp.bk = null;
+      f.gc = f.gc === null ? ga : mv(f.gc, gc, (gs && this.fl ? .4 : .14) * G / V * dt); const th = flare !== null ? clamp(S.theta + clamp((flare - f.az) / 32, -.05, .12), -3 * D2R, 8 * D2R) : clamp(f.gc + f.a + (1 / Math.max(.7, Math.cos(S.phi)) - 1) * .06, -10 * D2R, 20 * D2R), ke = clamp((220 / Math.max(110, S.kias)) ** 2, .45, 2.4), et = th - S.theta;
+      f.iq = clamp(f.iq + et * .12 * ke * dt, -.3, .3); const el = clamp(-(et * 2.6 - S.qr * 1.7) * ke - f.iq, flare !== null ? -.95 : -.7, .7); c.elevator = f.ec = mv(f.ec ?? c.elevator, el, (flare !== null ? 4 : 2.5) * dt); f.el += (c.elevator - f.el) * lp(1); c.trim = clamp(c.trim + clamp(f.el, -.4, .4) * .12 * dt, -.6, .6); f.tr = c.trim; f.ap = 1; inp.bk = null;
       if (!gs && !(this.ver === 'lvl' && this.up) && !this.warned && S.agl - plane.sit < 500 && S.fpm < -200 && c.gear) { this.warned = true; this.say('Not on the ILS · Press APP, or take over by hand', 4000); }
     } else f.gc = null;
     if (this.at) { // otomatik gaz: seviye değiştirirken tırmanış gücü ya da rölanti, öteki durumlarda hız
-      const h = this.on && this.ver === 'gs' && this.A ? this.A.h / FT : S.agl - plane.sit; if (h < 27 && S.fpm < 0 && c.gear) { this.atm = 'RETARD'; c.throttle = mv(c.throttle, 0, .3 * dt); } else if (this.on && this.ver === 'lvl') { this.atm = this.up ? 'N1' : 'RETARD'; if (!this.up || f.v < vt + 4) c.throttle = mv(c.throttle, this.up ? .92 : 0, (this.up ? .06 : .11) * dt); } else { this.atm = 'MCP SPD'; const er = (clamp((vt - f.vv) * .1, -1.6, 1.6) - f.vs) * KT / G + (f.gc === null ? 0 : f.gc - ga) * .8; c.throttle = clamp(c.throttle + clamp(er * .75, -.1, .1) * dt, 0, .96); } f.at = 1;
+      const h = this.on && this.ver === 'gs' && this.A ? this.A.h / FT : S.agl - plane.sit; const sink = this.on && this.ver === 'gs' && this.fl === 1 ? -S.fpm / 60 - (Math.max(0, h) / 5.4 + 1.8) : 0; if (sink > 3 && h > 6) { this.atm = 'MCP SPD'; f.push = 1; c.throttle = mv(c.throttle, .72, .3 * dt); } else if ((h < 27 || (f.push && this.fl === 1 && this.ver === 'gs' && sink < 1 && f.v > vt - 6)) && S.fpm < 0 && c.gear) { this.atm = 'RETARD'; c.throttle = mv(c.throttle, 0, .3 * dt); } else if (this.on && this.ver === 'lvl') { this.atm = this.up ? 'N1' : 'RETARD'; if (!this.up || f.v < vt + 4) c.throttle = mv(c.throttle, this.up ? .92 : 0, (this.up ? .06 : .11) * dt); } else { this.atm = 'MCP SPD'; const er = (clamp((vt - f.vv) * .1, -1.6, 1.6) - f.vs) * KT / G + (f.gc === null ? 0 : f.gc - ga) * .8; c.throttle = clamp(c.throttle + clamp(er * .75, -.1, .1) * dt, 0, .96); } f.at = 1;
     } else f.at = 0; f.thr = c.throttle;
   }
   // Teker değdikten sonra: burnu yavaşça indirir, pist ekseninde tutar. 40 kt altında bırakır. true: havadaki kumanda çalışmasın

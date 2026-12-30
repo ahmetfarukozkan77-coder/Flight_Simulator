@@ -103,6 +103,8 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 3. "On the glide path" yazınca hızı 140'a düşür, iniş takımını ve flap 30'u aç. Bunları otopilot yapmaz.
 4. 50 feet'te burnu kaldırır, gazı keser, teker değince pist ekseninde tutar. Fren (**B**) ve ters itki (**Ctrl**) sende. 40 knot altında bırakır.
 
+Rüzgârlı ve hamleli havada otomatik gaz, seçtiğin hıza en çok 10 knot ekler ve palyeyi gerekirse daha yüksekte başlatır.
+
 - **Pas geçmek:** irtifayı yükselt, LVL CHG'ye bas. Sonra takımı ve flapları topla.
 - Süzülüş hattının üstündeysen yakalamaz. LVL CHG ile alçal.
 
