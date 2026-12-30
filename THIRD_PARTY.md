@@ -12,6 +12,7 @@ The game's own code is licensed under GPL 2.0 or later. It includes or uses:
 | F-16C model, cockpit, sounds | [NikolaiVChr/f16](https://github.com/NikolaiVChr/f16) @ `efde1c4` | GPL 2.0 or later |
 | JSBSim flight dynamics (WebAssembly) | [JSBSim-Team/jsbsim](https://github.com/JSBSim-Team/jsbsim) @ `f6565f4`, bridge in `kaynak/ucus-modeli/jsbsim_koprusu.cpp` | LGPL 2.1 |
 | three.js, @takram/three-geospatial | npm | MIT |
+| Star positions (`atmosphere/stars.bin`) | @takram/three-atmosphere, based on the Yale Bright Star Catalog | MIT |
 | 3d-tiles-renderer, geomagnetism | npm | Apache 2.0 |
 | postprocessing | npm | Zlib |
 | Draco decoder | Google | Apache 2.0 |
