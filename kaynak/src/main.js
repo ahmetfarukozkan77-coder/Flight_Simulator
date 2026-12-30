@@ -36,7 +36,7 @@ class App {
   // Telefon belleği dolunca ekran kartı bağlamı kapanabilir: oyuncuya söyle, dokununca yeniden aç
   guard() { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.state = 'boot'; const d = document.createElement('div'); d.className = 'sheet tq'; d.innerHTML = '<section class="card s"><h2>Graphics stopped</h2><p>The device ran low on memory. Reload to continue. Lower the graphics quality in Settings if this happens again.</p><div class="row"><button class="btn go">Reload</button></div></section>'; d.querySelector('button').onclick = () => location.reload(); document.querySelector('#ui').append(d); }); }
   // Görev sırasında uçak, hava, saat ve rota geçicidir: diske oyuncunun kendi seçimi yazılır
-  save() { const k = this.ms.keep; put('ucnehir.set', k ? { ...this.set, plane: k.plane, gates: k.gates } : this.set); put('ucnehir.opt', k ? k.opt : this.opt); }
+  save() { const k = this.ms?.keep; put('ucnehir.set', k ? { ...this.set, plane: k.plane, gates: k.gates } : this.set); put('ucnehir.opt', k ? k.opt : this.opt); }
   async boot() {
     const bar = document.querySelector('.bar i'), bm = document.querySelector('#bootmsg'), P = (p, t) => { bar.style.width = p + '%'; bm.textContent = t; };
     this.audio = new Audio(); this.audio.vol = this.set.vol; this.ui = new UI(this); this.canvas = document.querySelector('#c');
