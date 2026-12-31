@@ -106,7 +106,7 @@ Geceleri, alacakaranlıkta ve görüş düşükken yanar. Kenar ışıkları bey
 
 1. Haritada kalkış ve varışı seç, seyir irtifasını seç (31.000-37.000 feet), **Fly** de.
 2. Kalk, takımı topla. 400 feet'in üstünde **7**'ye bas. Hız 210'u geçince flapları kapat.
-3. 3.000 feet'in üstünde **0** zamanı hızlandırır (2, 4, 8, 16 kat), **9** yavaşlatır. 16 katta New York - İstanbul yaklaşık 40 dakika sürer.
+3. 3.000 feet'in üstünde **0** zamanı hızlandırır (2, 4, 8, 16 kat), **9** yavaşlatır. 16 katta New York - İstanbul bir saatten kısa sürer.
 4. Varışa 60 km kala zaman kendiliğinden normale döner. Alçalmayı ve ILS'i otopilot yapar. Flap ve takım sende: 25 km'de flap 1 ve 5, 13 km'de takım ve flap 15-30.
 
 Canlı hava açıksa varışa yaklaşınca varış yerinin havası gelir. Tarayıcı sekmesi arkadayken uçuş durur, sekmeyi açık tut. Cessna'larda otopilot olmadığı için zaman en çok 4 kat hızlanır.
