@@ -1,6 +1,6 @@
 # Three Rivers Flight Sim: oyun kılavuzu
 
-Kurulum için [README](README.md) dosyasına bak.
+Kurulum için [README](README.tr.md) dosyasına bak. English: [MANUAL.md](MANUAL.md)
 
 ## Temel kumandalar
 

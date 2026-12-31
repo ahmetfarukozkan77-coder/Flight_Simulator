@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: English or Turkish is fine. Please do not include your Cesium or Google key. This page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? You can drop a screenshot here.
+    validations:
+      required: true
+  - type: input
+    id: flight
+    attributes:
+      label: Aircraft and place
+      placeholder: 737, on final at KPIT 28L, night
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on Windows 11, NVIDIA RTX 3050
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: Optional. Press F12, open Console and copy any red lines.
