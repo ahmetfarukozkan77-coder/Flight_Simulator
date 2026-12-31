@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, wrap360, wrap180, R2D, MAGVAR } from './geo.js';
 import { Panel } from './panel738.js';
 import { Panel16 } from './panel16.js';
-const HIDE = /CommStby|CommUse|NavStby|NavUse|KX165Line|^nav\d:Screen|indicator\.|^ap:ann|^tc:TURNflag|^xpdr:LabelReply|^dme:(Left|Right|n1|n2|hld|Label3|Kts|Min|Miles)|Ident-light|xpdr:(alt|on|stby|test|off)$|xpdr:glass|hob:glass|vor\d:(TO|FR|GS_in_range)|adf:Marker|aud:(A|M|O|COM1|COM2|NAV1|NAV2|MKR|DME|ADF|AUTO)$|mag:(click|start)|cmp:Deviation/;
+const HIDE = /^C:cabin_1$|CommStby|CommUse|NavStby|NavUse|KX165Line|^nav\d:Screen|indicator\.|^ap:ann|^tc:TURNflag|^xpdr:LabelReply|^dme:(Left|Right|n1|n2|hld|Label3|Kts|Min|Miles)|Ident-light|xpdr:(alt|on|stby|test|off)$|xpdr:glass|hob:glass|vor\d:(TO|FR|GS_in_range)|adf:Marker|aud:(A|M|O|COM1|COM2|NAV1|NAV2|MKR|DME|ADF|AUTO)$|mag:(click|start)|cmp:Deviation/;
 const HIDE182 = /Digit|Dashes|Decimal|^dme:(Labels|Min99)|^xpdr:Labels|CommStby|CommUse|NavStby|NavUse|KX165Line|^nav\d:Screen|^kr87:indicator|click|Pick|\.CS$|\.cs$|^vor\d:(TO|FR|GS_in_range)$|^adf:Marker|^ap:ann|^tc:TURNflag|^xpdr:LabelReply|^aud:gma340\.(led|pick|Marker)|^ai:(InopIndicator|CagedIndicator|Adjust(CW|CCW))/;
 const tab = (T, x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) || 1); } return T[T.length - 1][1]; };
 export class Aircraft {
@@ -23,6 +23,7 @@ export class Aircraft {
     // GLTFLoader isimlerdeki ':' ve '.' karakterlerini siler; ham adı parser'dan geri al
     for (const [g, r] of [[ext, this.ext], [int, this.int]]) for (const [o, a] of g.parser.associations) if (o.isObject3D && a.nodes != null) o.userData.name = g.parser.json.nodes[a.nodes].name;
     reg(this.ext, false); reg(this.int, true);
+    { const o = this.nodes.get('i/C:cabin_1'); if (o && sp0.id === 'b738') o.visible = false; }      // ön camın üstündeki tutamaklar görüşü kapatıyordu
     for (const [k, o] of this.nodes) if (k.startsWith('i/') && !sp0.jet && (old ? HIDE : HIDE182).test(k.slice(2))) o.visible = false;
     // animasyonları nesne bazında derle (dosyadaki sıra: dıştan içe)
     this.anim = []; const by = new Map();

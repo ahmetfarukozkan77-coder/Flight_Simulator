@@ -2,9 +2,10 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { GND } from './airport.js';
 import { plane } from './planes.js';
-import { FT, D2R, clamp, lerp, llToWorld } from './geo.js';
+import { E, FT, D2R, N, U, clamp, enu, lerp, llToWorld } from './geo.js';
 const DT = 1 / 120, IN = 0.0254, SPIN = 580;
 
+const le = new Vector3(), ln = new Vector3(), lu = new Vector3(), tv = new Vector3();
 export class FDM {
   async init() {
     if (!globalThis.createJSBSim) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './lib/jsbsim.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -68,6 +69,8 @@ export class FDM {
     s('propulsion/magneto_cmd', c.magnetos); s('propulsion/starter_cmd', c.starter ? 1 : 0);
     this.ctl = c;
   }
+  // Orijin taşınınca konum ve yönleri yeni eksene göre yeniden okur
+  moved() { this.read(this.cur); this.prev.pos.copy(this.cur.pos); this.prev.q.copy(this.cur.q); const S = this.out || this.cur; S.pos.copy(this.cur.pos); S.q.copy(this.cur.q); this.state = S; }
   step(dt, groundFt) {
     this.groundFt = groundFt; this.acc = Math.min(this.acc + dt, .1);
     let n = 0;
@@ -90,7 +93,8 @@ export class FDM {
     const cph = Math.cos(ph), sph = Math.sin(ph), cth = Math.cos(th), sth = Math.sin(th), cps = Math.cos(ps), sps = Math.sin(ps);
     // gövde -> NED -> dünya (x=E, y=-D, z=-N)
     const f = [cth * cps, cth * sps, -sth], r = [sph * sth * cps - cph * sps, sph * sth * sps + cph * cps, sph * cth], d = [cph * sth * cps + sph * sps, cph * sth * sps - sph * cps, cph * cth];
-    const W = (v, k = 1) => new Vector3(v[1] * k, -v[2] * k, -v[0] * k);
+    // Uçağın bulunduğu yerin ufku orijininkinden az da olsa farklıdır (100 km'de 1°). Yönler ECEF üzerinden çevrilir; orijin taşınınca uçak oynamaz.
+    enu(S.lat, S.lon, le, ln, lu); const W = (v, k = 1) => { tv.set(0, 0, 0).addScaledVector(ln, v[0] * k).addScaledVector(le, v[1] * k).addScaledVector(lu, -v[2] * k); return new Vector3(tv.dot(E), tv.dot(U), -tv.dot(N)); };
     // model ekseni: x=arka, y=sağ, z=yukarı
     S.q = (S.q || new Quaternion()).setFromRotationMatrix(new Matrix4().makeBasis(W(f, -1), W(r), W(d, -1)));
     const bx = -(plane.vrp[0] - g('inertia/cg-x-in')) * IN, by = (plane.vrp[1] - g('inertia/cg-y-in')) * IN, bz = -(plane.vrp[2] - g('inertia/cg-z-in')) * IN;

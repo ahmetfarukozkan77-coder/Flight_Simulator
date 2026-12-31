@@ -36,10 +36,13 @@ void main(){ vec4 c=texture2D(tN,vUv); if(c.a>25.){ gl_FragColor=c; return; } fl
   dispose() { for (const t of this.T) t.dispose(); this.mN.dispose(); this.mB.dispose(); }
 }
 // Işık hesabına bağlama: yakında ve binalarda keskin yön, dağlarda ve alçak güneşte yumuşak yön kullanılır
-export const RELIEF_HEAD = `uniform sampler2D reliefBuffer; uniform vec3 reliefSun;
+export const RELIEF_HEAD = `uniform sampler2D reliefBuffer,gnA,gnB; uniform vec3 reliefSun,gcA,gcB; uniform vec4 gaAB; uniform vec3 gCam; uniform mat3 gRot;
+vec4 gnAt(sampler2D t,vec3 c,vec2 a,vec2 xz){ vec2 q=(xz-c.xy)/max(c.z,1.), p=vec2(q.x*a.x+q.y*a.y,q.y*a.x-q.x*a.y)+.5, e=min(p,1.-p); float k=c.z>2.?smoothstep(0.,.04,min(e.x,e.y)):0.; vec2 n=texture(t,p).rg*2.-1.; n=vec2(n.x*a.x-n.y*a.y,n.y*a.x+n.x*a.y); return vec4(n.x,sqrt(max(.01,1.-dot(n,n))),n.y,k); }
 vec3 rfAt(vec2 u){ float d=reverseLogDepth(readDepthValue(depthBuffer,u),cameraNear,cameraFar); return screenToView(u,d,getViewZ(d),projectionMatrix,inverseProjectionMatrix); }
 ${PICK}
 `;
 export const RELIEF = `{ vec2 e=1./resolution; vec3 n0=normalize(cross(pick(rfAt(uv+vec2(e.x,0.))-viewPosition,viewPosition-rfAt(uv-vec2(e.x,0.))),pick(rfAt(uv+vec2(0.,e.y))-viewPosition,viewPosition-rfAt(uv-vec2(0.,e.y)))));
  float wd=-viewPosition.z; vec4 rf=texture(reliefBuffer,uv); vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz, sv=(viewMatrix*vec4(reliefSun,0.)).xyz, ns=normalize(vec3(rf.xy,sqrt(max(1e-4,1.-dot(rf.xy,rf.xy))))); float low=1.-smoothstep(.2,.5,dot(sunDirection,normalize(positionECEF)));
- float same=1.-smoothstep(.06,.16,abs(rf.a-log2(wd+1.))); float k=same*max(low*smoothstep(1200.,3500.,wd),smoothstep(120.,450.,wd)*mix(.35,1.,1.-smoothstep(.9,.975,dot(ns,up)))); vec3 np=ns-sv*dot(ns,sv); np=np/max(length(np),1e-3); float sl=min(rf.z,.999); np=normalize(sv*sl+np*sqrt(1.-sl*sl)); viewNormal=normalize(mix(n0,mix(np,ns,step(sl,.0005)),k)); }`;
+ float same=1.-smoothstep(.06,.16,abs(rf.a-log2(wd+1.))); float k=same*max(low*smoothstep(1200.,3500.,wd),smoothstep(120.,450.,wd)*mix(.35,1.,1.-smoothstep(.9,.975,dot(ns,up)))); vec3 np=ns-sv*dot(ns,sv); np=np/max(length(np),1e-3); float sl=min(rf.z,.999); np=normalize(sv*sl+np*sqrt(1.-sl*sl)); viewNormal=normalize(mix(n0,mix(np,ns,step(sl,.0005)),k));
+ // Orta ve uzak mesafede yer yüzeyi: karo ağı yerine yükseklik verisi
+ vec3 gp=gCam+gRot*viewPosition; float gk=smoothstep(450.,1700.,wd); if(gk>0.){ vec4 a=gnAt(gnA,gcA,gaAB.xy,gp.xz),b=gnAt(gnB,gcB,gaAB.zw,gp.xz); a.a*=1.-smoothstep(9000.,15000.,wd); vec3 gn=mix(b.xyz,a.xyz,a.a); float has=max(a.a,b.a); vec3 wn=gRot*viewNormal; gk*=has*mix(smoothstep(.45,.75,wn.y),1.,smoothstep(5000.,12000.,wd)); viewNormal=normalize(mix(viewNormal,normalize(gn)*gRot,gk)); } }`;

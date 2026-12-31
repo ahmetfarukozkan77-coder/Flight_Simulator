@@ -56,7 +56,8 @@ Ana ekranda **Choose aircraft** ile Cessna 172P, Cessna 182S, Boeing 737-800 vey
 
 - Yer bulmak için üstteki arama kutusuna şehir, havaalanı kodu veya simge yaz (San Francisco, KSFO, Golden Gate, Kapadokya) ya da haritayı uzaklaştırıp gez.
 - Seçtiğin yer yüklü bölgenin (kesik çizgili daire) dışındaysa **Fly** deyince oyun yeni bölgeyle yeniden açılır.
-- Kalkış ve varış arası en çok 210 km olabilir.
+- Mesafe sınırı yok. 200 km'den uzun rotalar büyük çember üzerinden kurulur, New York - İstanbul gibi. Harita ve havaalanları uçakla birlikte ilerler. Uzun uçuşta yakıt bitmez.
+- **Fly** deyince önce harita yüklenir. Yükleme ekranı bağlantıya göre yarım dakikadan iki dakikaya kadar sürebilir. Beklemek istemezsen 8 saniye sonra **Start now** çıkar.
 - Bölgede yalnızca asfalt veya beton pistli havaalanları var (dünyada 9.503).
 
 - Bir havaalanına tıkla: **Set departure** veya **Set arrival**. Pist rüzgâra göre seçilir, istersen değiştir.
@@ -76,6 +77,10 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 - Oyunda her pistte ILS vardır. Gerçekte küçük pistlerin çoğunda yoktur.
 - F-16'da ILS göstergesi yoktur.
 
+## Pist ışıkları
+
+Geceleri, alacakaranlıkta ve görüş düşükken yanar. Kenar ışıkları beyaz, son 600 metrede sarıdır. Pist başı yeşil, pist sonu kırmızıdır. Büyük pistlerde eksen, temas bölgesi ve çakarlı yaklaşma ışıkları da vardır. Pistin solundaki dört ışık (PAPI) süzülüşü gösterir: iki beyaz iki kırmızı doğru, dört beyaz yüksek, dört kırmızı alçak. Taksi yolları mavi ve yeşil ışıklıdır.
+
 ## 737 otopilotu
 
 400 feet'in üstünde **Z**'ye bas. Rota yakınsa rotayı izler, değilse yönünü korur. Otomatik gaz da açılır. **O** paneli açar, düğmelere ve sayılara fareyle de basabilirsin. Kokpitteki gerçek düğmeler de tıklanır, sayılar üstünde fare tekerleğiyle değişir.
@@ -88,6 +93,7 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 | ALT HOLD | 3 | Bulunduğun irtifada kalır |
 | LVL CHG | 4 | Seçili irtifaya tırmanır ya da alçalır ( - ve = ile değişir) |
 | APP | 6 | ILS'i izler ve piste indirir |
+| VNAV | 7 | Rotayı bütünüyle uçurur: tırmanış, seyir, alçalma ve hız |
 | A/T | 5 | Seçili hızı gazla tutar ( [ ve ] ile değişir) |
 
 - **İrtifa değiştirmek:** önce sayıyı değiştir, sonra LVL CHG'ye bas. Varınca kendiliğinden ALT HOLD olur.
@@ -95,6 +101,15 @@ Uçuş planında varış pisti seçince ya da iniş dersinde ILS kendiliğinden 
 - Flap ya da takım açıkken hız, izin verilen sınırı geçmez. Seçtiğin sayı büyük olsa da sınırda tutar.
 - **Xbox:** RB + yön tuşu yukarı açar, kapatır. RB + yön tuşu sağ paneli seçer: sağ sol gezer, yukarı aşağı değiştirir, A basar, B kapatır.
 - **Telefon:** sağ üstteki **Autopilot** düğmesi paneli açar. Telefonu belirgin eğersen kontrol sana geçer.
+
+### Uzun uçuş (New York - İstanbul gibi)
+
+1. Haritada kalkış ve varışı seç, seyir irtifasını seç (31.000-37.000 feet), **Fly** de.
+2. Kalk, takımı topla. 400 feet'in üstünde **7**'ye bas. Hız 210'u geçince flapları kapat.
+3. 3.000 feet'in üstünde **0** zamanı hızlandırır (2, 4, 8, 16 kat), **9** yavaşlatır. 16 katta New York - İstanbul yaklaşık 40 dakika sürer.
+4. Varışa 60 km kala zaman kendiliğinden normale döner. Alçalmayı ve ILS'i otopilot yapar. Flap ve takım sende: 25 km'de flap 1 ve 5, 13 km'de takım ve flap 15-30.
+
+Canlı hava açıksa varışa yaklaşınca varış yerinin havası gelir. Tarayıcı sekmesi arkadayken uçuş durur, sekmeyi açık tut. Cessna'larda otopilot olmadığı için zaman en çok 4 kat hızlanır.
 
 ### APP ile otomatik iniş
 
@@ -189,8 +204,8 @@ Tuşu bırakınca uçak yatış açısını korur. Gerçek davranışı istersen
 
 **Türbülans:** Canlı havada kalkış noktana en yakın istasyonun raporu kullanılır. Rüzgâr hamleliyse uçak sarsılır; Settings'ten **Light** veya **Off** yapabilirsin.
 
-**3B ağaçlar** yere yakın uçarken görünür, yerleri gerçek hava fotoğrafından gelir. Ağaçlara çarpma hesabı yoktur. Nehir yansıması ilk açılışta internetten kıyı verisi indirir.
+**3B ağaçlar** kapalı gelir, Settings'ten açılır. Yere yakın uçarken görünür, yerleri gerçek hava fotoğrafından gelir. Ağaçlara çarpma hesabı yoktur. Nehir yansıması ilk açılışta internetten kıyı verisi indirir.
 
 ## Yavaş çalışırsa
 
-Settings'te çözünürlüğü **Fast** yap, 3B ağaçları ve hacimsel bulutu kapat. Laptopu prize tak.
+Settings'te çözünürlüğü **Fast** yap, hacimsel bulutu kapat. Laptopu prize tak.

@@ -31,4 +31,4 @@ Loaded from the internet while playing, not stored in this repository:
 - AWS Terrain Tiles
 - Sentinel-2 cloudless 2020 by EOX IT Services GmbH, CC BY-NC-SA 4.0, **non-commercial use only** (contains modified Copernicus Sentinel data 2020)
 - NOAA Aviation Weather Center and National Weather Service reports
-- Road data for the night lights: OpenFreeMap © OpenMapTiles, data from OpenStreetMap contributors (ODbL 1.0)
+- Road and taxiway data for the night lights: OpenFreeMap © OpenMapTiles, data from OpenStreetMap contributors (ODbL 1.0)

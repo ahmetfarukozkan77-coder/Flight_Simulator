@@ -1,7 +1,7 @@
 // Gerçek FAA/AirNav pist uçları: enlem, boylam, rakım (ft)
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, SRGBColorSpace, ShaderMaterial, Vector3, AdditiveBlending, RepeatWrapping } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, SRGBColorSpace, Vector3, RepeatWrapping } from 'three';
 import { llToWorld, mslOf, yOfMsl, FT, GEOID, R2D, wrap360, clamp, MAGVAR } from './geo.js';
-import { HOME, IS_PIT, NEAR, REGION, geoid } from './region.js';
+import { HOME, IS_PIT, NEAR, REGION, byId, distLL, geoid } from './region.js';
 const dm = (d, m) => Math.sign(d) * (Math.abs(d) + m / 60);
 const PITRW = [
   { ap: 'KAGC', w: 150, lights: 'vasi', a: ['10', dm(40, 21.257053), dm(-79, 56.465977), 1249.4], b: ['28', dm(40, 21.258655), dm(-79, 55.066570), 1250.0] },
@@ -12,29 +12,36 @@ const PITRW = [
   { ap: 'KPIT', w: 150, lights: 'papi', a: ['14', dm(40, 29.760907), dm(-80, 13.491978), 1147.6], b: ['32', dm(40, 28.794833), dm(-80, 12.286972), 1113.4] },
 ];
 // Bölgedeki bütün havaalanları (OurAirports, kamu malı); KAGC ve KPIT için FAA ölçüleri kullanılır
-const RW = [...(IS_PIT ? PITRW : [])]; export const AIRPORTS = {};
-for (const { a } of NEAR) { AIRPORTS[a.id] = [a.name, a.city]; if (IS_PIT && (a.id === 'KAGC' || a.id === 'KPIT')) continue; const dN = (geoid(a.lat, a.lon) - (IS_PIT ? geoid(REGION.lat, REGION.lon) : GEOID)) / FT; for (const r of a.rw) RW.push({ ap: a.id, w: r[0], a: [r[1], r[2], r[3], r[4] + dN], b: [r[5], r[6], r[7], r[8] + dN] }); }
-if (IS_PIT) AIRPORTS.KAGC = ['Allegheny County', 'West Mifflin'];
+export const AIRPORTS = {}; const list = () => { const RW = [...(IS_PIT ? PITRW : [])]; for (const k in AIRPORTS) delete AIRPORTS[k];
+for (const { a } of NEAR) { AIRPORTS[a.id] = [a.name, a.city]; if (IS_PIT && (a.id === 'KAGC' || a.id === 'KPIT')) continue; const dN = (geoid(a.lat, a.lon) - (IS_PIT ? geoid(REGION.lat, REGION.lon) : GEOID)) / FT; for (const r of a.rw) RW.push({ ap: a.id, type: a.type, w: r[0], a: [r[1], r[2], r[3], r[4] + dN], b: [r[5], r[6], r[7], r[8] + dN] }); }
+if (IS_PIT) AIRPORTS.KAGC = ['Allegheny County', 'West Mifflin']; return RW; };
 // Ana havaalanının rakımı (m)
-export const GND = IS_PIT ? 381 : (() => { const a = NEAR.find((x) => x.a.id === HOME); return a ? a.a.main[4] * FT : 0; })();
+export let GND = IS_PIT ? 381 : (() => { const a = NEAR.find((x) => x.a.id === HOME); return a ? a.a.main[4] * FT : 0; })();
 export const runways = [];               // her pist ucu için bir kayıt
 export const strips = [];
-for (const r of RW) {
+function build() {
+runways.length = strips.length = 0;
+for (const r of list()) {
   const A = llToWorld(r.a[1], r.a[2], r.a[3] * FT), B = llToWorld(r.b[1], r.b[2], r.b[3] * FT), len = A.distanceTo(B), W = r.w * FT;
   const dir = B.clone().sub(A).normalize(), right = new Vector3(-dir.z, 0, dir.x).normalize();
-  const s = { A, B, len, W, dir, right, ea: r.a[3] * FT, eb: r.b[3] * FT, ap: r.ap, names: [r.a[0], r.b[0]], lights: r.lights };
+  const s = { A, B, len, W, dir, right, ea: r.a[3] * FT, eb: r.b[3] * FT, ap: r.ap, names: [r.a[0], r.b[0]], lights: r.lights, type: r.type ?? 2 };
   strips.push(s);
   const hdg = wrap360(Math.atan2(dir.x, -dir.z) * R2D);
   runways.push({ id: r.ap + ' ' + r.a[0], ap: r.ap, name: r.a[0], lat: r.a[1], lon: r.a[2], elevFt: r.a[3], thr: A, dir, right, hdg, mag: wrap360(hdg + MAGVAR), len, W, strip: s });
   runways.push({ id: r.ap + ' ' + r.b[0], ap: r.ap, name: r.b[0], lat: r.b[1], lon: r.b[2], elevFt: r.b[3], thr: B, dir: dir.clone().negate(), right: right.clone().negate(), hdg: wrap360(hdg + 180), mag: wrap360(hdg + 180 + MAGVAR), len, W, strip: s });
 }
+}
+// Yüklü bölgenin dışındaki bir havaalanının pistleri (uzun rotanın varışı)
+export function farRunways(id) { const L = runways.filter((r) => r.ap === id); if (L.length) return L; const a = byId.get(id); if (!a) return []; const out = []; for (const r of a.rw) { const A = llToWorld(r[2], r[3], r[4] * FT), B = llToWorld(r[6], r[7], r[8] * FT), len = distLL(r[2], r[3], r[6], r[7]), W = r[0] * FT; for (const [n, la, lo, e, T, O] of [[r[1], r[2], r[3], r[4], A, B], [r[5], r[6], r[7], r[8], B, A]]) { const o = n === r[1] && T === A ? [r[6], r[7]] : [r[2], r[3]], h = bear(la, lo, o[0], o[1]), dir = O.clone().sub(T).normalize(); out.push({ id: id + ' ' + n, ap: id, name: n, lat: la, lon: lo, elevFt: e, thr: T, dir, right: new Vector3(-dir.z, 0, dir.x).normalize(), hdg: h, mag: h, len, W, far: true }); } } return out; }
+// İki nokta arasındaki büyük çember yönü (gerçek, derece)
+export const bear = (a, b, c, d) => { const r = Math.PI / 180, y = Math.sin((d - b) * r) * Math.cos(c * r), x = Math.cos(a * r) * Math.sin(c * r) - Math.sin(a * r) * Math.cos(c * r) * Math.cos((d - b) * r); return wrap360(Math.atan2(y, x) * R2D); };
 export const getRunway = (id) => runways.find((r) => r.id === id);
 const MARG = 45, OVER = 90;             // düzleştirilen kenar payı (m)
 // Kesişen pistler: iki eksenin buluştuğu yerde ortak yükseklik seçilir, her pistin profili o noktadan geçer. Pist başları yerinden oynamaz:
 // başa yakın olan pist az, uzak olan çok uyar. Böylece bir pistte giderken ötekinin üstünden basamaksız geçilir.
-const JOIN = 90;                        // pist başının öteki pistten etkilenmediği uzaklık (m)
+const line = (s, al) => s.ea + (s.eb - s.ea) * clamp(al / s.len, 0, 1), JOIN = 90;                        // pist başının öteki pistten etkilenmediği uzaklık (m)
+function join() {
 for (const s of strips) { s.prof = [[0, s.ea], [s.len, s.eb]]; s.near = []; }
-const line = (s, al) => s.ea + (s.eb - s.ea) * clamp(al / s.len, 0, 1);
 strips.forEach((s, i) => { for (let k = i + 1; k < strips.length; k++) {
   const q = strips[k]; if (q.ap !== s.ap && s.A.distanceTo(q.A) > 9000) continue; const det = s.dir.x * q.dir.z - s.dir.z * q.dir.x, bx = q.A.x - s.A.x, bz = q.A.z - s.A.z;
   const hit = (a, b) => [0, .125, .25, .375, .5, .625, .75, .875, 1].some((f) => { const al = -OVER + f * (a.len + 2 * OVER), x = a.A.x + a.dir.x * al - b.A.x, z = a.A.z + a.dir.z * al - b.A.z, u = x * b.dir.x + z * b.dir.z, v = Math.abs(x * b.right.x + z * b.right.z); return u > -OVER - 60 && u < b.len + OVER + 60 && v < a.W / 2 + b.W / 2 + 2 * MARG; });
@@ -43,6 +50,10 @@ strips.forEach((s, i) => { for (let k = i + 1; k < strips.length; k++) {
   if (ws > 1) s.prof.push([a, H]); if (wq > 1) q.prof.push([b, H]); 
 } });
 for (const s of strips) s.prof.sort((a, b) => a[0] - b[0]);
+}
+build(); join();
+// Orijin taşınınca bölgenin pistleri yeni eksene göre baştan kurulur
+export function rebuildAirports(gnd) { build(); join(); GND = gnd; }
 // Bir pistin kendi ekseni boyunca yüksekliği
 const level = (s, al) => { const P = s.prof; if (al <= 0) return s.ea; if (al >= s.len) return s.eb; let i = 1; while (P[i][0] < al) i++; const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (al - a[0]) / (b[0] - a[0]) : 1); };
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -75,9 +86,10 @@ export function clearMsl(x, z) {
   return best;
 }
 export const apPos = (id) => { const S = strips.filter((s) => s.ap === id).sort((a, b) => b.len - a.len)[0]; return S ? S.A.clone().lerp(S.B, .5) : null; };
+const on = (r, p) => { const x = p.x - r.thr.x, z = p.z - r.thr.z, a = x * r.dir.x + z * r.dir.z; return a > -60 && a < r.len + 60 && Math.abs(x * r.right.x + z * r.right.z) < r.W / 2 + 8; };
 export function nearestRunway(pos, hdg) {
   let b = null, bd = 1e9;
-  for (const r of runways) { const d = pos.distanceTo(r.thr) + Math.abs(((hdg - r.hdg + 540) % 360) - 180) * 60; if (d < bd) { bd = d; b = r; } }
+  for (const r of runways) { const d = pos.distanceTo(r.thr) + Math.abs(((hdg - r.hdg + 540) % 360) - 180) * 60 - (on(r, pos) ? 1e5 : 0); if (d < bd) { bd = d; b = r; } }
   return b;
 }
 // Çizilen pistin noktaları: kesişme yakınında sık, uzakta seyrek. Kaplama, boya ve kenar aynı noktaları paylaşır, böylece biri ötekinin içine batmaz
@@ -127,9 +139,36 @@ function markTex(name, W, aniso, precision, L = 600) { // eşik + numara + nişa
 }
 // Pistler yalnızca uçak yaklaşınca kurulur; kalabalık bölgelerde bellek dolmaz
 export class Airports {
-  constructor(aniso = 8) { this.aniso = aniso; this.conc = concreteTex(aniso); this.group = new Group(); this.points = new Group(); this.points.material = lightMat(); this.live = new Map(); this.flat = strips.map((s) => new Mesh(strip(s, -s.W / 2 - MARG, s.W / 2 + MARG, -OVER, s.len + OVER, -.12))); }
+  constructor(aniso = 8, mat) { this.aniso = aniso; this.conc = concreteTex(aniso); this.group = new Group(); this.points = new Group(); this.points.material = mat; this.live = new Map(); }
+  // Google haritasında pistin altını düzleştiren yüzey (yalnızca yakındaki pistler için)
+  flat(s) { return new Mesh(strip(s, -s.W / 2 - MARG, s.W / 2 + MARG, -OVER, s.len + OVER, -.12)); }
+  drop(k, o) { this.live.delete(k); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
+  clear() { for (const [k, o] of [...this.live]) this.drop(k, o); }
   update(p) {
-    let built = 0; strips.forEach((s, i) => { const d = Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2), o = this.live.get(i); if (!o && d < 24000 && (built < 3 || d < 4000)) { built++; const n = buildStrip(s, i, this.aniso, this.conc, this.points.material); this.live.set(i, n); this.group.add(n.group); this.points.add(n.points); } else if (o && d > 34000) { this.live.delete(i); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); } });
+    let built = 0; strips.forEach((s, i) => { const d = Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2), o = this.live.get(s); if (!o && d < 24000 && built < 1) { built++; const n = buildStrip(s, i, this.aniso, this.conc, this.points.material); this.live.set(s, n); this.group.add(n.group); this.points.add(n.points); } else if (o && d > 34000) this.drop(s, o); });
+  }
+}
+// Pist ışıkları (ICAO Ek 14 / FAA AC 150/5340-30 düzeni). d: yaklaşan uçağın yönü; c o yönden gelenin, c2 ters yönden gelenin gördüğü renk.
+const WHT = [1, .93, .8], YEL = [1, .68, .18], RED = [1, .07, .05], GRN = [.1, 1, .32], OFF = [0, 0, 0];
+function runwayLights(s, at, L) {
+  const W = s.W, n = s.len, fwd = s.dir.clone(), bwd = s.dir.clone().negate(), big = n > 2300 && s.type > 1, mid = n > 1400 && s.type > 0, small = !mid, cau = Math.min(600, n / 2), hw = W / 2;
+  // Kenar: 60 m arayla beyaz, pist sonuna doğru son 600 m sarı
+  { const k = Math.max(1, Math.round(n / 60)); for (let i = 0; i <= k; i++) { const y = n * i / k; for (const e of [-1, 1]) L.push({ p: at(y, e * (hw + 1.5), .45), s: 1, d: fwd, c: n - y <= cau ? YEL : WHT, c2: y <= cau ? YEL : WHT }); } }
+  for (const e of [0, 1]) { // her iki pist başı
+    const d = e ? bwd : fwd, A = (al, sd, h) => at(e ? n - al : al, e ? -sd : sd, h), put = (al, sd, h, o) => L.push({ p: A(al, sd, h), d, ...o });
+    // Eşik yeşil, aynı lambalar öteki yönden pist sonu olarak kırmızı
+    const m = Math.max(3, Math.round(hw / 3)); for (let k = -m; k <= m; k++) { put(-2, k / m * hw, .4, { c: GRN, s: 1.05, c2: Math.abs(k) >= (mid ? 1 : m * .4) ? RED : OFF }); } if (mid) for (const q of [-1, 1]) for (let k = 1; k <= 5; k++) put(-2, q * (hw + 1.5 + k * 2.2), .5, { c: GRN, s: 1.1, c2: OFF });
+    // Süzülme açısı ışıkları: PAPI solda dört lamba; KAGC'de eski tip VASI
+    if (s.lights === 'vasi') for (const [al, ang] of [[230, 2.75], [440, 3.25]]) for (const k of [0, 1]) put(al, -(hw + 15 + k * 5), 1, { s: 2.6, papi: ang }); else if (n > 900) for (let k = 0; k < 4; k++) put(305, -(hw + 15 + (3 - k) * 9), 1, { s: 2.6, papi: 2.5 + k * .333 });
+    if (small) { if (n > 700) for (const q of [-1, 1]) put(0, q * (hw + 12), .8, { c: WHT, s: 2, c2: OFF, f: .5 }); continue; } // küçük alan: yalnızca eşikte çakan iki ışık
+    // Eksen: 15 m arayla beyaz; son 900 m kırmızı-beyaz, son 300 m kırmızı
+    if (big) for (let y = 15, i = 0; y < n - 10; y += 15, i++) { const l = n - y; put(y, .6, .12, { s: .62, c: l <= 300 ? RED : l <= 900 && i % 2 ? RED : WHT, c2: OFF }); }
+    // Temas bölgesi: ilk 900 m'de iki yanda üçlü beyaz sıralar
+    if (big) for (let y = 30; y <= Math.min(900, n / 2); y += 30) for (const q of [-1, 1]) for (let k = 0; k < 3; k++) put(y, q * (9 + k * 1.5), .12, { s: .62, c: WHT, c2: OFF });
+    // Yaklaşma ışıkları: büyük alanda 900 m (ALSF-2 düzeni), orta alanda 420 m; 300 m'de enine sıra, dışarıda eşiğe koşan çakarlar
+    const E = big ? 900 : 420, st = big ? 30 : 60; for (let y = st; y <= E; y += st) { for (let k = -2; k <= 2; k++) put(-y, k * 1, 1.4, { s: 1.15, c: WHT, c2: OFF }); if (big && y <= 270) for (const q of [-1, 1]) for (let k = 0; k < 3; k++) put(-y, q * (9 + k * 1.5), 1.2, { s: 1, c: RED, c2: OFF }); }
+    for (const [y, w] of big ? [[150, 9], [300, 15]] : [[300, 10]]) for (let k = -w; k <= w; k += 1.5) if (Math.abs(k) > 2.4) put(-y, k, 1.4, { s: 1.15, c: WHT, c2: OFF });
+    for (let y = big ? 330 : 360, z = big ? 900 : 720; y <= z; y += big ? 30 : 60) put(-y, 0, 1.6, { s: 2.8, c: [.86, .93, 1], c2: OFF, f: (z - y) / (z - (big ? 330 : 360)) * .36 + .02 });
   }
 }
 function buildStrip(s, i, aniso, conc, mat) {
@@ -148,39 +187,12 @@ function buildStrip(s, i, aniso, conc, mat) {
     for (const k of [-1, 1]) for (const [a, b] of free(L, s.len - L, k * (s.W / 2 - .8))) if (b - a > 1) g.add(new Mesh(strip(s, k * (s.W / 2 - .8) - .45, k * (s.W / 2 - .8) + .45, a, b, lift + .02), white));
     for (let y = L + 10; y < s.len - L - 36; y += 61) for (const [a, b] of free(y, y + 36, 0)) if (b - a > 1) g.add(new Mesh(strip(s, -.45, .45, a, b, lift + .02), white));
     const at = (al, sd, h) => { const x = s.A.x + s.dir.x * al + s.right.x * sd, z = s.A.z + s.dir.z * al + s.right.z * sd; return new Vector3(x, top(s, al, sd) + h, z); };
-    for (let y = 0; y <= s.len; y += 60) for (const k of [-1, 1]) lights.push({ p: at(y, k * (s.W / 2 + 2), .5), c: y > s.len - 610 || y < 610 ? [1, .78, .4] : [1, .93, .8], s: 1 });
-    for (let k = -9; k <= 9; k++) { const q = k / 9 * s.W / 2; lights.push({ p: at(-2, q, .4), c: [.15, 1, .35], s: 1, d: s.dir.clone().negate(), c2: [1, .1, .08] }); lights.push({ p: at(s.len + 2, q, .4), c: [.15, 1, .35], s: 1, d: s.dir.clone(), c2: [1, .1, .08] }); }
-    if (s.lights) for (const e of [0, 1]) {                     // süzülme açısı ışıkları, solda
-      const d = e ? s.dir.clone().negate() : s.dir.clone(), sd = e ? 1 : -1, A0 = e ? s.len : 0, sg = e ? -1 : 1;
-      if (s.lights === 'papi') for (let k = 0; k < 4; k++) lights.push({ p: at(A0 + sg * 305, sd * (s.W / 2 + 15 + (3 - k) * 9), 1), s: 2.6, papi: 2.5 + k * .333, d });
-      else for (const [al, ang] of [[230, 2.75], [440, 3.25]]) for (const k of [0, 1]) lights.push({ p: at(A0 + sg * al, sd * (s.W / 2 + 15 + k * 5), 1), s: 2.6, papi: ang, d });
-    }
-    if (s.lights) for (const e of [0, 1]) { const A0 = e ? s.len : 0, sg = e ? 1 : -1; for (let k = 1; k <= 7; k++) for (let j = -2; j <= 2; j++) lights.push({ p: at(A0 + sg * k * 61, j * 1.2, 1.2), c: [1, .95, .85], s: 1.2, d: e ? s.dir.clone() : s.dir.clone().negate(), c2: [0, 0, 0] }); }
+    runwayLights(s, at, lights);
   }
   // Işık noktaları: yön ve süzülme açısına göre renk
-  const n = lights.length, P = new Float32Array(n * 3), C = new Float32Array(n * 3), C2 = new Float32Array(n * 3), Dv = new Float32Array(n * 3), Q = new Float32Array(n * 2);
-  lights.forEach((l, i) => { P.set(l.p.toArray(), i * 3); C.set(l.c || [1, 1, 1], i * 3); C2.set(l.c2 || l.c || [1, 1, 1], i * 3); Dv.set(l.d ? l.d.toArray() : [0, 0, 0], i * 3); Q.set([l.s, l.papi || 0], i * 2); });
-  const lg = new BufferGeometry(); lg.setAttribute('position', new BufferAttribute(P, 3)); lg.setAttribute('c1', new BufferAttribute(C, 3)); lg.setAttribute('c2', new BufferAttribute(C2, 3)); lg.setAttribute('dv', new BufferAttribute(Dv, 3)); lg.setAttribute('q', new BufferAttribute(Q, 2));
+  const n = lights.length, P = new Float32Array(n * 3), C = new Float32Array(n * 3), C2 = new Float32Array(n * 3), Dv = new Float32Array(n * 3), Q = new Float32Array(n * 3);
+  lights.forEach((l, i) => { P.set(l.p.toArray(), i * 3); C.set(l.c || [1, 1, 1], i * 3); C2.set(l.c2 || l.c || [1, 1, 1], i * 3); Dv.set(l.d ? l.d.toArray() : [0, 0, 0], i * 3); Q.set([l.s, l.papi || 0, l.f || 0], i * 3); });
+  const lg = new BufferGeometry(); lg.setAttribute('position', new BufferAttribute(P, 3)); lg.setAttribute('c1', new BufferAttribute(C, 3)); lg.setAttribute('c2', new BufferAttribute(C2, 3)); lg.setAttribute('dv', new BufferAttribute(Dv, 3)); lg.setAttribute('q', new BufferAttribute(Q, 3));
   const pts = new Points(lg, mat); pts.frustumCulled = false; pts.renderOrder = 5;
   return { group: g, points: pts };
-}
-
-function lightMat() {
-  const lm = new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uI: { value: 1 }, uH: { value: 1080 } },
-    vertexShader: `#include <common>
-#include <logdepthbuf_pars_vertex>
-attribute vec3 c1,c2,dv; attribute vec2 q; varying vec3 vC; uniform float uH;
-void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; float d=-mv.z; vec3 to=cameraPosition-position; vC=c1; float k=1.;
- if(dot(dv,dv)>.1){ float f=dot(normalize(to.xz),dv.xz); vC=(q.y>0.)?vC:mix(c2,c1,step(0.,-f)); if(q.y>0.){ float el=degrees(atan(to.y,length(to.xz))); vC=mix(vec3(1.,.06,.03),vec3(1.,.97,.9),smoothstep(q.y-.05,q.y+.05,el))*2.; k=step(.2,-f);} }
- float px=uH*.55/max(d,1.); gl_PointSize=clamp(px*.5*q.x,1.6,14.)*k; vC*=clamp(px*.5*q.x/1.6,.18,1.);
-#include <logdepthbuf_vertex>
-}`,
-    fragmentShader: `#include <common>
-#include <logdepthbuf_pars_fragment>
-varying vec3 vC; uniform float uI;
-void main(){
-#include <logdepthbuf_fragment>
- float r=length(gl_PointCoord-.5)*2.; float a=exp(-r*r*4.)*(1.-smoothstep(.8,1.,r)); gl_FragColor=vec4(vC*uI*a,a); }` });
-  return lm;
 }

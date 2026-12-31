@@ -3,7 +3,7 @@ import tzlookup from '@photostructure/tz-lookup';
 import geomag from 'geomagnetism';
 const PIT = { lat: 40.3544376, lon: -79.9290467, name: 'Pittsburgh', home: 'KAGC' }, D = Math.PI / 180;
 export const distLL = (a, b, c, d) => { const s = Math.sin((c - a) * D / 2) ** 2 + Math.cos(a * D) * Math.cos(c * D) * Math.sin((d - b) * D / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(s))); };
-let R; try { R = JSON.parse(localStorage.getItem('ucnehir.region')); } catch { /* boş */ } if (!R || !isFinite(R.lat) || !isFinite(R.lon) || distLL(R.lat, R.lon, PIT.lat, PIT.lon) < 45000) R = PIT;
+let R; try { R = JSON.parse(localStorage.getItem('ucnehir.region')); } catch { /* boş */ } if (!R || !isFinite(R.lat) || !isFinite(R.lon) || (!R.long && distLL(R.lat, R.lon, PIT.lat, PIT.lon) < 45000)) R = PIT;
 if (R.name === 'Seçilen bölge') R.name = 'Selected area';
 export const REGION = R, IS_PIT = R === PIT, RANGE = 120000;
 const msg = (t) => { const e = document.querySelector('#bootmsg'); if (e) e.textContent = t; }; msg(`Preparing ${R.name}`);
@@ -15,15 +15,19 @@ export const byId = new Map(WORLD.map((a) => [a.id, a]));
 export const CITIES = C;                                        // [ad, ülke, enlem, boylam, nüfus], büyükten küçüğe
 export function geoid(lat, lon) { if (!G) return 0; const y = Math.min(359.999, Math.max(0, (90 - lat) * 2)), x = (((lon + 180) % 360 + 360) % 360) * 2, i = Math.floor(y), j = Math.floor(x), a = y - i, b = x - j, v = (p, q) => G[p * 721 + q] / 100; return (v(i, j) * (1 - b) + v(i, j + 1) * b) * (1 - a) + (v(i + 1, j) * (1 - b) + v(i + 1, j + 1) * b) * a; }
 export const TZ = (() => { try { return tzlookup(R.lat, R.lon); } catch { return 'UTC'; } })();
-export const DECL = (() => { try { return geomag.model(new Date(), { allowOutOfBoundsModel: true }).point([R.lat, R.lon]).decl; } catch { return 0; } })();
-export const NEAR = WORLD.map((a) => ({ a, d: distLL(R.lat, R.lon, a.lat, a.lon) })).filter((x) => x.d < RANGE + 4000).sort((x, y) => x.d - y.d);
+let gm = null; export const declAt = (lat, lon) => { try { return (gm ||= geomag.model(new Date(), { allowOutOfBoundsModel: true })).point([lat, lon]).decl; } catch { return 0; } }; export const DECL = declAt(R.lat, R.lon);
+const around = () => WORLD.filter((a) => Math.abs(a.lat - R.lat) < 1.2).map((a) => ({ a, d: distLL(R.lat, R.lon, a.lat, a.lon) })).filter((x) => x.d < RANGE + 4000).sort((x, y) => x.d - y.d);
+export const NEAR = around();
 // Dersler ve ana ekran için bölgenin merkez havaalanı
 const score = (x) => Math.min(x.a.len, 2300) - x.d * .05 + x.a.type * 150;
 export const HOME = IS_PIT ? 'KAGC' : byId.has(R.home) && NEAR.some((x) => x.a.id === R.home) ? R.home : [...NEAR].sort((x, y) => score(y) - score(x))[0]?.a.id || null;
-export const METARS = IS_PIT ? ['KAGC', 'KPIT'] : (() => { const h = byId.get(HOME) || R; return WORLD.filter((a) => a.icao && a.type > 0).map((a) => ({ a, d: distLL(h.lat, h.lon, a.lat, a.lon) - (a.id === HOME ? 1e6 : 0) })).sort((x, y) => x.d - y.d).slice(0, 8).filter((x) => x.d < 250000).map((x) => x.a.id); })();
+const stations = (h) => WORLD.filter((a) => a.icao && a.type > 0 && Math.abs(a.lat - h.lat) < 2.4).map((a) => ({ a, d: distLL(h.lat, h.lon, a.lat, a.lon) - (a.id === HOME && a.id === h.id ? 1e6 : 0) })).sort((x, y) => x.d - y.d).slice(0, 8).filter((x) => x.d < 250000).map((x) => x.a.id);
+export const METARS = IS_PIT ? ['KAGC', 'KPIT'] : (() => { return stations(byId.get(HOME) || R); })();
 // USGS görüntüsü ve su verisi yalnızca ABD'yi kapsar
 export const inUS = (la, lo) => (la > 24.4 && la < 49.05 && lo > -124.9 && lo < -66.9 && !(la > 45.2 && lo > -74.7 && lo < -71 ) && !(la < 32.5 && lo < -114.8) && !(la < 31.3 && lo < -106.6) && !(la < 29 && lo < -103.3) && !(la > 42.35 && la > 42.35 + (lo + 83.1) * .19 && lo > -83.1 && lo < -76.4)) || (la > 18.8 && la < 22.4 && lo > -160.4 && lo < -154.7);
-export const US = inUS(R.lat, R.lon);
+export let US = inUS(R.lat, R.lon);
+// Uzun uçuşta bölge uçakla birlikte ilerler
+export function setRegion(r) { Object.assign(R, r); NEAR.length = 0; NEAR.push(...around()); US = inUS(R.lat, R.lon); METARS.length = 0; METARS.push(...stations(R)); }
 // Karası deniz seviyesinin altında kalan havzalar: eksi yükseklik burada su değildir
 const LOW = [[32.4, 37.2, -117.4, -115], [28.4, 33.2, 34.9, 36.1], [36, 49, 46, 55.5], [42, 43.6, 87.5, 90.6], [10.8, 15.3, 39.6, 42.6], [28.4, 30.7, 26, 29.6], [50.8, 53.7, 3.2, 7.3], [-29.5, -26.8, 136, 139]];
 export const lowLand = (la, lo) => LOW.some((b) => la > b[0] && la < b[1] && lo > b[2] && lo < b[3]);

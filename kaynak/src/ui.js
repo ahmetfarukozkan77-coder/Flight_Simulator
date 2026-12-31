@@ -52,6 +52,12 @@ export class UI {
   clearAlerts() { $('#alerts').replaceChildren(); }
   fade(on) { const f = $('#fade'); f.classList.toggle('cut', !on); f.classList.toggle('on', on); }
   damage(d) { const b = $('#dmg'); if (!b) return; const L = this.app.dmg?.list() || []; b.hidden = !L.length; if (!L.length) return; paint(b.querySelector('svg'), d); b.lastElementChild.innerHTML = dlist(L); }
+  // Uçuş öncesi yükleme ekranı
+  loader(name, sub) {
+    if (name === null) { if (this.root.querySelector('.ld')) this.clear(); return; } const TIPS = ['The map loads in full before the flight, so it stays sharp and smooth later.', 'Press 7 with a route planned: VNAV flies the altitudes and speeds for you.', 'In cruise with the autopilot on, press 0 to speed up time and 9 to slow it down.', 'Drag with the mouse to look around. Press C to change the camera.'];
+    this.show(h(`<div class="ld"><div><h2>${name}</h2>${sub && sub !== name ? `<p>${sub}</p>` : ''}<div class="lbar"><i></i></div><p class="num" id="ldt">Loading the map</p><p class="tip">${MOB ? '' : TIPS[Math.random() * TIPS.length | 0]}</p><button class="btn" data-a="skip" hidden>Start now</button></div></div>`));
+  }
+  loading(p, t) { const e = this.root.querySelector('.ld'); if (!e) return; const k = Math.max(this.lk || 0, p ?? 1); this.lk = p === null ? 0 : t < .1 ? 0 : k; e.querySelector('.lbar i').style.transform = `scaleX(${k})`; e.querySelector('#ldt').textContent = `Loading the map · ${Math.round(k * 100)}%`; const b = e.querySelector('button'); if (t > 8 && b.hidden) { b.hidden = false; if (this.app.input.padSeen) b.focus(); } }
   // --- kolla menü gezme
   nav(d) {
     const all = [...this.root.querySelectorAll('button,input,select')].filter((e) => e.offsetParent && !e.disabled); if (!all.length) return; const c = document.activeElement; if (!all.includes(c)) { all[0].focus(); return; }

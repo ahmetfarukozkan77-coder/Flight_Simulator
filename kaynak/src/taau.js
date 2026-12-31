@@ -33,10 +33,12 @@ void main(){ vec3 c=S(vec2(0.)),n=S(vec2(0.,1.)),s=S(vec2(0.,-1.)),e=S(vec2(1.,0
   getDepthTexture() { return this.mat.uniforms.tD.value; }
   setSize(w, h) { this.int.set(w, h); }
   setNative(w, h) { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); if (w === this.nat.x && h === this.nat.y) return; this.nat.set(w, h); this.H.forEach((t) => t.setSize(w, h)); this.reset = true; }
+  // Orijin taşındı: önceki kare yeni eksende hizalı kalır
+  cut(f) { this.pc.applyMatrix4(f.M); this.pvp.multiply(new Matrix4().extractRotation(f.M).invert()); }
   // Kare öncesi: kamerayı piksel altı kaydır. Titreşimsiz projeksiyon yeniden izdüşüm için saklanır.
   begin(cam, e, tan) {
     const u = this.mat.uniforms, c = cam.position; this.n++; const ph = Math.min(32, Math.max(8, Math.ceil(8 * (this.nat.x / this.int.x) ** 2))), i = this.n % ph + 1, jx = hal(i, 2) - .5, jy = hal(i, 3) - .5; this.jit.set(jx / this.int.x, -jy / this.int.y);
-    const rot = this._r ||= new Matrix4(); rot.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); this.vp.multiplyMatrices(cam.projectionMatrix, rot); u.uPV.value.copy(this.pvp); u.uDC.value.subVectors(c, this.pc); if (u.uDC.value.length() > 120) this.reset = true;
+    const rot = this._r ||= new Matrix4(); rot.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); this.vp.multiplyMatrices(cam.projectionMatrix, rot); u.uPV.value.copy(this.pvp); u.uDC.value.subVectors(c, this.pc); if (u.uDC.value.length() > 420) this.reset = true;
     u.uTan.value.set(tan * cam.aspect, tan); u.uR.value.set(e[0], e[1], e[2]); u.uUp.value.set(e[4], e[5], e[6]); u.uF.value.set(-e[8], -e[9], -e[10]); u.uFar.value = cam.far; u.uJ.value.copy(this.jit); u.uI.value.copy(this.int); u.uN.value.copy(this.nat); cam.setViewOffset(this.int.x, this.int.y, jx, jy, this.int.x, this.int.y);
   }
   end(cam) { cam.clearViewOffset(); this.pvp.copy(this.vp); this.pc.copy(cam.position); }
