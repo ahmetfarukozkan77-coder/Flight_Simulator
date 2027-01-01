@@ -1,5 +1,5 @@
 // Gerçek FAA/AirNav pist uçları: enlem, boylam, rakım (ft)
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, SRGBColorSpace, Vector3, RepeatWrapping } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, Points, PointsMaterial, SRGBColorSpace, Vector3, RepeatWrapping } from 'three';
 import { llToWorld, mslOf, yOfMsl, FT, GEOID, R2D, wrap360, clamp, MAGVAR } from './geo.js';
 import { HOME, IS_PIT, NEAR, REGION, byId, distLL, geoid } from './region.js';
 const dm = (d, m) => Math.sign(d) * (Math.abs(d) + m / 60);
@@ -85,6 +85,8 @@ export function clearMsl(x, z) {
   }
   return best;
 }
+// Bu nokta bir pist kaplamasının üstünde mi (pay: m)
+export const onRunway = (x, z, m = 0) => strips.some((s) => { const dx = x - s.A.x, dz = z - s.A.z, a = dx * s.dir.x + dz * s.dir.z; return a > -m && a < s.len + m && Math.abs(dx * s.right.x + dz * s.right.z) < s.W / 2 + m; });
 export const apPos = (id) => { const S = strips.filter((s) => s.ap === id).sort((a, b) => b.len - a.len)[0]; return S ? S.A.clone().lerp(S.B, .5) : null; };
 const on = (r, p) => { const x = p.x - r.thr.x, z = p.z - r.thr.z, a = x * r.dir.x + z * r.dir.z; return a > -60 && a < r.len + 60 && Math.abs(x * r.right.x + z * r.right.z) < r.W / 2 + 8; };
 export function nearestRunway(pos, hdg) {
@@ -125,6 +127,13 @@ function concreteTex(aniso) {
   const g = x.createLinearGradient(0, 0, 512, 0); g.addColorStop(.3, 'rgba(20,20,20,0)'); g.addColorStop(.42, 'rgba(20,20,20,.25)'); g.addColorStop(.58, 'rgba(20,20,20,.25)'); g.addColorStop(.7, 'rgba(20,20,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapT = RepeatWrapping; t.anisotropy = aniso; return t;
 }
+// Pist kenarı banketi: dış kenarı haritaya yumuşak geçer. Keskin kenarlı koyu şerit gece gölge gibi görünüyordu.
+const SIDE = 13;
+function fadeTex(s) {
+  const w = 128, h = 512, d = new Uint8Array(w * h * 4), W = s.W + SIDE * 2, L = s.len + 120, R = rng(11 + Math.round(s.len)), e = Array.from({ length: h * 2 }, () => R()); for (let k = 0; k < 3; k++) for (let j = 1; j < h * 2 - 1; j++) e[j] = (e[j - 1] + e[j] + e[j + 1]) / 3;
+  for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q += 4) { const u = (i + .5) / w * W, side = Math.min(u, W - u), end = Math.min(j + .5, h - j - .5) / h * L, n = e[(i * 2 < w ? 0 : h) + j] * 3, v = clamp((side - n) / (SIDE - 3.5), 0, 1) * clamp(end / 45, 0, 1); d[q] = d[q + 1] = d[q + 2] = Math.round(v * v * (3 - 2 * v) * 255); d[q + 3] = 255; }
+  const t = new DataTexture(d, w, h); t.magFilter = LinearFilter; t.minFilter = LinearFilter; t.needsUpdate = true; return t;
+}
 function markTex(name, W, aniso, precision, L = 600) { // eşik + numara + nişan + temas bölgesi; 0..L m
   const px = 3.4, c = document.createElement('canvas'); c.width = W > 28 ? 512 : 256; c.height = W > 28 ? 2048 : 1024; const x = c.getContext('2d');
   const sx = c.width / W, sy = c.height / L; x.scale(sx, sy); x.fillStyle = 'rgba(236,235,228,.93)'; const r = (cx, y, w, h) => x.fillRect(W / 2 + cx - w / 2, L - y - h, w, h);
@@ -142,7 +151,7 @@ export class Airports {
   constructor(aniso = 8, mat) { this.aniso = aniso; this.conc = concreteTex(aniso); this.group = new Group(); this.points = new Group(); this.points.material = mat; this.live = new Map(); }
   // Google haritasında pistin altını düzleştiren yüzeyin ızgarası: boyuna ve enine konumlar, yükseklikler (dünya y'si)
   surface(s) { const w0 = -s.W / 2 - MARG, w1 = -w0, a0 = -OVER, a1 = s.len + OVER, g = strip(s, w0, w1, a0, a1, -.12), P = g.attributes.position, U = g.attributes.uv, sd = [], al = []; let m = 1; while (m < P.count && Math.abs(U.getY(m) - U.getY(0)) < 1e-7) m++; for (let k = 0; k < m; k++) sd.push(w0 + U.getX(k) * (w1 - w0)); for (let i = 0; i < P.count; i += m) al.push(a0 + U.getY(i) * (a1 - a0)); const y = new Float64Array(P.count); for (let i = 0; i < P.count; i++) y[i] = P.getY(i); g.dispose(); return { al, sd, y }; }
-  drop(k, o) { this.live.delete(k); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
+  drop(k, o) { this.live.delete(k); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.alphaMap?.dispose(); m.material.dispose(); } }); }
   clear() { for (const [k, o] of [...this.live]) this.drop(k, o); }
   update(p) {
     let built = 0; strips.forEach((s, i) => { const d = Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2), o = this.live.get(s); if (!o && d < 24000 && built < 1) { built++; const n = buildStrip(s, i, this.aniso, this.conc, this.points.material); this.live.set(s, n); this.group.add(n.group); this.points.add(n.points); } else if (o && d > 34000) this.drop(s, o); });
@@ -176,7 +185,7 @@ function buildStrip(s, i, aniso, conc, mat) {
   {
     const over = s.near.filter((q) => q.ap === s.ap && (q.W - s.W || q.len - s.len || strips.indexOf(s) - strips.indexOf(q)) > 0), cross = over.length > 0, lift = (cross ? .02 : .04) + (i % 9) * .002, t = conc.clone(); t.repeat.set(1, s.len / 46); t.needsUpdate = true;
     const base = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, s.len, lift), new MeshBasicMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -1 - (cross ? 0 : 1), polygonOffsetUnits: -4 })); g.add(base);
-    const sh = new Mesh(strip(s, -s.W / 2 - 7, s.W / 2 + 7, -60, s.len + 60, lift - .03), new MeshBasicMaterial({ color: 0x3a3a39, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 })); sh.renderOrder = -1; g.add(sh);
+    const sh = new Mesh(strip(s, -s.W / 2 - SIDE, s.W / 2 + SIDE, -60, s.len + 60, lift - .03), new MeshBasicMaterial({ color: 0x565450, alphaMap: fadeTex(s), transparent: true, alphaTest: .02, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 })); sh.renderOrder = -1; g.add(sh);
     const L = Math.min(600, s.len * .45), prec = !!s.lights;
     const m0 = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, L, lift + .02), new MeshBasicMaterial({ map: markTex(s.names[0], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m0.renderOrder = 2; g.add(m0);
     const m1 = new Mesh(strip(s, -s.W / 2, s.W / 2, 0, L, lift + .02, true), new MeshBasicMaterial({ map: markTex(s.names[1], s.W, aniso, prec, L), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m1.renderOrder = 2; g.add(m1);
