@@ -10,6 +10,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
 import { Flats } from './flat.js';
 import { Sweep } from './sweep.js';
+import { Opener } from './opener.js';
 import { Slopes, flatTex, turn } from './ground.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, llhToEcef, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
@@ -192,11 +193,11 @@ export class World {
     if (kind === 'google' || kind === 'ion') {
       const t = this.tiles = new TilesRenderer(); t.autoDisableRendererCulling = false;
       t.registerPlugin(kind === 'ion' ? new CesiumIonAuthPlugin({ apiToken: key, assetId: '2275207', autoRefreshToken: true }) : new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
-      t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : clamp(Math.round((navigator.hardwareConcurrency || 4) * .7), 4, 11)) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); const dm = navigator.deviceMemory || 4, B = this.budget = MOB ? 0 : dm >= 32 ? 4.6e9 : dm >= 16 ? 3.2e9 : dm >= 8 ? 1.6e9 : .7e9; t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000, bytesTarget: MOB ? 0 : B * 1.1 + 4e8 }));
+      const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), O = this.opener = new Opener(t, this.renderer, an), GX = new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : clamp(Math.round((navigator.hardwareConcurrency || 4) * .7), 4, 11)) }); t.registerPlugin(GX); O.L = GX._loader; t.registerPlugin(O); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); const dm = navigator.deviceMemory || 4, B = this.budget = MOB ? 0 : dm >= 32 ? 4.6e9 : dm >= 16 ? 3.2e9 : dm >= 8 ? 1.6e9 : .7e9; t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000, bytesTarget: MOB ? 0 : B * 1.1 + 4e8 }));
       this.flats = null;
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
-      t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { t.lruCache.maxBytesSize = B * 1.1 + 9e8; t.lruCache.minBytesSize = B * 1.1 + 4e8; t.lruCache.maxSize = 30000; t.lruCache.minSize = 26000; } { const M = t.lruCache, f = M.unloadPriorityCallback; M.unloadPriorityCallback = (a, b) => (!a.keep !== !b.keep ? (a.keep ? -1 : 1) : f(a, b)); } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
-      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); this.sweep = new Sweep(t); this.tMs = 0; t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3 || this.settling) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
+      t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { t.lruCache.maxBytesSize = B * 1.1 + 9e8; t.lruCache.minBytesSize = B * 1.1 + 4e8; t.lruCache.maxSize = 30000; t.lruCache.minSize = 26000; } { const M = t.lruCache, f = M.unloadPriorityCallback; M.unloadPriorityCallback = (a, b) => (!a.keep !== !b.keep ? (a.keep ? -1 : 1) : f(a, b)); } t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
+      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); this.sweep = new Sweep(t); this.tMs = 0; t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m && !o.material.ready) { if (tile?.priority === 3 || this.settling) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
       this.flats = new Flats(t); this.flatN(this.cam.position, 99); this.scene.add(t.group);
     } else { this.flats = null; this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
   }
@@ -296,10 +297,8 @@ export class World {
   // Karo taraması işlemciyi yorar; her karede değil, bakış belirgin değişince ya da ~50 ms'de bir yapılır. Tarama açısı biraz geniştir, kenarda boşluk kalmaz.
   // Her karede yalnızca birkaç harita parçası açılır. Kare uzarsa sayı düşer, akıcıysa yavaşça artar; uçuş takılmaz.
   pace(raw) {
-    const t = this.tiles; if (!t) return; const q = t.parseQueue; if (!q.paced) { q.paced = true; q.left = 0; this.rate = 1.5; const run = q.tryRunJobs.bind(q); q.tryRunJobs = () => { if (q.free) { q.maxJobs = 28; return run(); } const n = Math.floor(q.left); if (n < 1 || !q.items.length) return; const b = q.items.length; q.maxJobs = Math.min(20, q.currJobs + n); run(); q.left -= b - q.items.length; }; }
-    q.free = !!this.settling; const med = this.med = this.med ? lerp(this.med, clamp(raw, 5, 120), .03) : raw, top = q.items.length ? q.items[q.items.length - 1].priority : 0;
-    // Alt sınır saniyeye göredir: görünen yer için 42, ilerisi için 30 parça; yavaş bilgisayarda karede en çok 1,5
-    const lo = clamp(med * (top === 2 ? .03 : .042), .4, 1.5); if (raw > med + 20) this.rate = Math.max(lo, this.rate * .8); else this.rate = clamp(this.rate + .02, lo, Math.max(lo, 2)); q.left = Math.min(q.left + this.rate, 4); if (q.items.length) q.scheduleJobRun();
+    const t = this.tiles; if (!t) return; const q = t.parseQueue; if (q.op !== this.opener) { q.op = this.opener; q.tryRunJobs = () => q.op.pump(q); }
+    const med = this.med = this.med ? lerp(this.med, clamp(raw, 5, 120), .03) : raw; this.opener.step(raw, med, !!this.settling);
     // Dokular ekran kartına, parçalar topluca görünmeden önce azar azar gönderilir
     const U = this.upq; for (let i = 0; U && U.length && i < (this.settling ? 12 : 2); i++) { const [tile, m] = U.shift(); if (tile.internal?.loadingState === 4 && m.map?.image) this.renderer.initTexture(m.map); }
   }
