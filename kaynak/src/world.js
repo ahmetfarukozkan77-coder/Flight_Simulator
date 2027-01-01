@@ -1,5 +1,5 @@
 // Görüntü: Google 3B karolar veya yedek harita + fiziksel atmosfer + hacimsel bulut
-import { AmbientLight, ClampToEdgeWrapping, Data3DTexture, HalfFloatType, LinearFilter, LinearMipMapLinearFilter, Matrix4, Mesh, NoColorSpace, NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Raycaster, RedFormat, RepeatWrapping, Scene, TextureLoader, Uniform, Vector2, Vector3, Vector4, WebGLRenderer, MeshBasicMaterial, CanvasTexture, Color, CustomToneMapping, DataTexture, EquirectangularReflectionMapping, FloatType, PMREMGenerator, RGBAFormat, ShaderChunk, Matrix3, Sphere } from 'three';
+import { AmbientLight, BufferAttribute, BufferGeometry, DoubleSide, ShaderMaterial, ClampToEdgeWrapping, Data3DTexture, HalfFloatType, LinearFilter, LinearMipMapLinearFilter, Matrix4, Mesh, NoColorSpace, NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Raycaster, RedFormat, RepeatWrapping, Scene, TextureLoader, Uniform, Vector2, Vector3, Vector4, WebGLRenderer, MeshBasicMaterial, CanvasTexture, Color, CustomToneMapping, DataTexture, EquirectangularReflectionMapping, FloatType, PMREMGenerator, RGBAFormat, ShaderChunk, Matrix3, Sphere } from 'three';
 import { BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { AerialPerspectiveEffect, PrecomputedTexturesLoader, SkyLightProbe, SunDirectionalLight, getECIToECEFRotationMatrix, getMoonDirectionECEF, getSunDirectionECEF } from '@takram/three-atmosphere';
 import { CLOUD_SHAPE_DETAIL_TEXTURE_SIZE, CLOUD_SHAPE_TEXTURE_SIZE, CloudsEffect } from '@takram/three-clouds';
@@ -112,6 +112,21 @@ export const QUALITY = {
   ultra: { name: 'Ultra', scale: 1.15, cap: 2, err: 5, shadow: 4096, tq: 1.6, ss: 1, bloom: true },
 };
 if (MOB) { Object.assign(QUALITY.low, { scale: .6, cap: 1.5, err: 28, shadow: 512, tq: .5 }); Object.assign(QUALITY.medium, { scale: .67, cap: 2, err: 18, shadow: 1024, tq: .7, bloom: false }); Object.assign(QUALITY.high, { scale: .8, cap: 2, err: 13, shadow: 1024, tq: .9 }); delete QUALITY.ultra; }
+// Harita parçaları arasındaki ince yarıklardan gökyüzü görünmesin diye deniz düzeyinin altında duran koyu yüzey. Dünya eğrisini izler, uzakta daha da alçalır.
+function underlay(scene) {
+  const R = [0], P = [], I = [], N = 72; for (let r = 300; r < 260000; r *= 1.13) R.push(r); R.forEach((r) => { for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; P.push(Math.cos(a) * r, -r * .004, Math.sin(a) * r); } }); for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = a + N, d = b + N; I.push(a, b, c, b, d, c); }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I);
+  const m = new ShaderMaterial({ side: DoubleSide, uniforms: { uO: { value: new Vector2() } }, vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform vec2 uO; void main(){ vec3 p=position; p.y-=(dot(p.xz,p.xz)+2.*dot(p.xz,uO))/12742000.; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+#include <logdepthbuf_vertex>
+}`, fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+void main(){ 
+#include <logdepthbuf_fragment>
+ gl_FragColor=vec4(.03,.045,.045,1.); }` });
+  const o = new Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50; scene.add(o); return o;
+}
 export class World {
   constructor(canvas, q) {
     this.canvas = canvas; this.q = QUALITY[q]; this.qName = q;
@@ -241,7 +256,7 @@ export class World {
     this.nightStep(dt, H, ov);
     this.airports.update(cam.position); if (this.fp && (this.flK = (this.flK || 0) + 1) % 20 === 0) this.flatN(cam.position, 1); if (!IS_PIT) this.follow();
     { const g = this.gn, L = this.slopes.L; this.slopes.update(cam.position); for (const [l, t, c] of [[L[0], g.gnA, g.gcA], [L[1], g.gnB, g.gcB]]) if (l.m) { t.value = l.m.t; c.value.copy(l.m.c); } const a = L[0].m?.a || 0, b = L[1].m?.a || 0; g.gaAB.value.set(Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)); g.gCam.value.copy(cam.position); g.gRot.value.setFromMatrix4(cam.matrixWorld); }
-    if (this.tiles) this.tileStep(cam); this.fb?.update(cam.position, this.q.tq);
+    if (this.tiles) { this.tileStep(cam); const u = this.under0 ||= underlay(this.scene), g = this.gh.msl ?? 0; u.position.set(cam.position.x, (g < -5 ? g - 150 : -12) - mslOf({ x: cam.position.x, y: 0, z: cam.position.z }), cam.position.z); u.material.uniforms.uO.value.set(cam.position.x, cam.position.z); u.visible = true; } else if (this.under0) this.under0.visible = false; this.fb?.update(cam.position, this.q.tq);
     const W = this.water.uniforms, co = this.sky.sh.coefficients; if (this.waterPass.enabled) { this.sky.sh.coefficients.forEach((v, i) => W.get('uSH').value[i].copy(v)); W.get('uSun').value.copy(this.sunWorld); W.get('uSunE').value.set(sl.r, sl.g, sl.b).multiplyScalar(shade * (this.cov > .7 ? .1 : 1)); const hc = H.get('uCol').value; { const q = this.nHz || hc; W.get('uHz').value.set(q.r, q.g, q.b); } W.get('uT').value = this.time % 3600; W.get('uWind').value = Math.min(30, this.weather?.wind || 0); W.get('uPV').value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }
     if (this.bloom) this.bloom.luminanceMaterial.threshold = (this.night ? 1.25 : 1.15) / this.exposure, this.bloom.intensity = this.night ? .34 : .55;
     const ek = Math.round(this.sunEl * 2) + '/' + this.cov.toFixed(1) + '/' + Math.round(ov * 3) + '/' + (co[0].x > 0) + '/' + Math.round(Math.log2(this.exposure)) + (this.night ? '/' + Math.round(this.lights.density(cam.position) * 4) + '/' + Math.round((this.nAvg || 0) * 12) : ''); if (ek !== this.envKey && (co[0].lengthSq() > 0 || this.night)) { this.envKey = ek; this.makeEnv(co, sl, shade); }
