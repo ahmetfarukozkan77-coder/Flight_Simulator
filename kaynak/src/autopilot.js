@@ -38,14 +38,16 @@ export class Autopilot {
   // Yaklaşmada rüzgâr payı: karşı rüzgârın yarısı ve hamle farkı, en çok 10 kt. Yere yaklaşınca kesilen rüzgâr uçağı çökertmesin
   gust() { const w = this.app.wx, r = this.rw(); if (!w || !r) return 0; return clamp((w.wind || 0) * Math.max(0, Math.cos((w.windDir - r.hdg) * D2R)) / 2 + Math.max(0, (w.gust || 0) - w.wind) - 3, 0, 10); }
   // APP'i bırakır: pist yönünü ve o anki irtifayı korur
+  // Rotada inişten önceki dönüşler bitmeden yaklaşma hattına geçilmez
+  early(rt) { return !!rt?.sA && !!rt.pts[this.i] && rt.pts[this.i].s < rt.sA - 250; }
   cancel(S) { this.app1 = false; this.fl = 0; if (this.f) this.f.push = 0; if (this.lat === 'loc') { this.lat = 'hdg'; this.sel.hdg = Math.round(wrap360(S.psi * R2D + MAGVAR)) || 360; } if (this.ver === 'gs') this.level(S.msl + S.fpm * .06); }
   // VNAV: tırmanış, seyir ve alçalmayı rotadan alır; hızı da ayarlar. Alçalma mavi karelerle aynı 3° hattındadır.
   vnav(S, V) {
     const rt = this.app.follow?.rt, loc = this.lat === 'loc' && this.A?.d > 0; if (!rt || (this.lat !== 'lnav' && !loc) || !rt.pts[this.i]) return; const s = this.sel, left = loc ? this.A.d : rt.len - rt.pts[this.i].s, e = rt.to.elevFt, prof = (d) => Math.max(e + (loc ? 700 : 2200), e + (d + 300) * Math.tan(SL) / FT), p = prof(left - V * 7), cr = rt.cruise, down = p < Math.min(cr, S.msl + 150) - 60 || this.dn;
     if (down) { if (!this.dn) { this.dn = true; this.say(`Top of descent · ${rt.to.id} ${Math.round(left / 1852)} NM`, 3500); } const h = Math.min(p, Math.max(this.hold && this.ver === 'alt' ? this.hold : S.msl, S.msl)); if (!loc) s.alt = Math.max(100, Math.round(prof(0) / 100) * 100); this.ver = 'alt'; this.cap = true; this.hold = h; }
     else { this.dn = false; if (Math.abs(s.alt - cr) > 50) s.alt = Math.round(cr / 100) * 100; if (this.ver !== 'lvl' && S.msl < cr - 250) this.lvl(S); }
-    const mach = S.mach > .4 ? S.kias * .775 / S.mach : 300, hi = down ? 280 : 290; let v = S.msl < 10200 ? (S.flap > .02 && !down ? 210 : 250) : Math.min(hi, mach); if (down || left < 60000) v = Math.min(v, left < 13000 && S.flap > .5 ? 145 : left < 22000 ? 175 : left < 36000 ? 200 : left < 60000 ? 230 : 999); s.spd = Math.round(v);
-    if (left < 45000 && !this.app1 && this.lat === 'lnav' && this.rw()) { this.app1 = true; this.say(`Approach armed · ILS ${rt.to.id} · Prepare gear and flaps`, 5000); }
+    const mach = S.mach > .4 ? S.kias * .775 / S.mach : 300, hi = down ? 280 : 290; let v = S.msl < 10200 ? (S.flap > .02 && !down ? 210 : 250) : Math.min(hi, mach); if (down || left < 60000) v = Math.min(v, left < 13000 && S.flap > .5 ? 145 : left < 22000 ? 175 : left < 36000 ? 200 : left < 60000 ? 230 : 999); if (rt.pts[this.i].sl && !loc) v = Math.min(v, 220); s.spd = Math.round(v);
+    if (left < 45000 && !this.app1 && this.lat === 'lnav' && this.rw() && !this.early(rt)) { this.app1 = true; this.say(`Approach armed · ILS ${rt.to.id} · Prepare gear and flaps`, 5000); }
   }
   level(ft) { this.ver = 'alt'; this.cap = false; this.hold = ft; }
   lvl(S) { this.ver = 'lvl'; this.up = this.sel.alt > S.msl; this.tgt = this.sel.alt; }
@@ -54,7 +56,7 @@ export class Autopilot {
   // LNAV: rotanın ilerideki bir noktasına yer izine göre döner; yaylarda ve yan rüzgârda çizgide kalır
   lnav(S, V) {
     const rt = this.app.follow?.rt; if (!rt) { this.lat = 'hdg'; this.sel.hdg = Math.round(wrap360(S.psi * R2D + MAGVAR)) || 360; this.say('End of route · Holding heading', 2500); return null; }
-    const P = rt.pts, D = (i) => Math.hypot(P[i].x - S.pos.x, P[i].z - S.pos.z), near = (a, b, st) => { let k = a, d = 1e9; for (let i = Math.max(0, a); i < Math.min(P.length, b); i += st) { const q = D(i); if (q < d) { d = q; k = i; } } return [k, d]; };
+    const P = rt.pts, D = (i) => Math.hypot(P[i].x - S.pos.x, P[i].z - S.pos.z), near = (a, b, st) => { let k = a, d = 1e9; for (let i = Math.max(0, a); i < Math.min(P.length, b); i += st) { const q = D(i) + (b - a > 80 && rt.tp ? Math.abs(P[i].m - S.msl * FT) * .3 : 0); if (q < d) { d = q; k = i; } } return [k, d]; };
     if (this.rt !== rt) { this.rt = rt; const g = rt.gates[this.app.follow.i]; let from = 0; if (g) while (from < P.length - 1 && P[from].s < g.s - 9000) from++; this.i = near(from, rt.long ? Math.min(P.length, from + 200) : P.length, rt.long ? 1 : 2)[0]; }
     let [i, d] = near(this.i - 6, this.i + 60, 1); if (d > (rt.long ? 9000 : 3000) && (this.nk = (this.nk || 0) + 1) % 60 === 0) [i, d] = near(this.i, rt.long ? Math.min(P.length, this.i + 300) : P.length, 3); this.i = i; const L1 = clamp(V * 14, 900, rt.long && P[i].k === 'e' ? 7000 : 2600); let k = i; const s1 = P[i].s + (d > L1 ? d * .8 : 0); while (k < P.length - 1 && (P[k].s < s1 || D(k) < L1)) k++;
     let ax = P[k].x, az = P[k].z; if (k === P.length - 1) { const r = rt.to, u = (S.pos.x - r.thr.x) * r.dir.x + (S.pos.z - r.thr.z) * r.dir.z + L1; if (u > 0 && !r.far) { ax = r.thr.x + r.dir.x * u; az = r.thr.z + r.dir.z * u; } if (u > L1 + r.len) { this.app.follow = null; return this.lnav(S, V); } }
@@ -64,7 +66,7 @@ export class Autopilot {
   approach(S, V) {
     const rw = this.rw(), L = ils(S, rw, this.il ||= {}); if (!rw || (!L.locOk && !S.ground && this.fl < 1)) { if (this.lat === 'loc' || this.ver === 'gs') { this.cancel(S); this.say('ILS signal lost · Holding heading and altitude', 3500); } return null; }
     const x = S.pos.x - rw.thr.x, z = S.pos.z - rw.thr.z, d = -(x * rw.dir.x + z * rw.dir.z), off = x * rw.right.x + z * rw.right.z, h = (S.msl - plane.sit - rw.elevFt) * FT, A = this.A ||= {}; A.rw = rw; A.d = d; A.off = off; A.h = d > 0 ? h : (S.agl - plane.sit) * FT; A.vo = (S.ve * rw.right.x - S.vn * rw.right.z) * FT; A.e = h - Math.tan(SL) * (d + 300);
-    if (this.lat !== 'loc' && L.locOk && d > 600) { const tk = Math.abs(wrap180((Math.atan2(S.ve, S.vn)) * R2D - rw.hdg)), R = V * V / (G * .42); if (tk < 100 && Math.abs(off) < Math.max(60, Math.abs(L.loc) < .25 ? 1e9 : 0, off * A.vo < 0 ? R * (1 - Math.cos(tk * D2R)) * 1.25 + V * 3 : 0)) { this.lat = 'loc'; this.say('On the localizer', 1700); } }
+    if (this.lat !== 'loc' && L.locOk && d > 600 && !(this.lat === 'lnav' && this.early(this.app.follow?.rt))) { const tk = Math.abs(wrap180((Math.atan2(S.ve, S.vn)) * R2D - rw.hdg)), R = V * V / (G * .42); if (tk < 100 && Math.abs(off) < Math.max(60, Math.abs(L.loc) < .25 ? 1e9 : 0, off * A.vo < 0 ? R * (1 - Math.cos(tk * D2R)) * 1.25 + V * 3 : 0)) { this.lat = 'loc'; this.say('On the localizer', 1700); } }
     if (this.lat === 'loc' && this.ver !== 'gs' && L.gsOk && d > 900) { if (Math.abs(L.gs) < .22 || (L.gs < 0 && this.ver === 'lvl' && !this.up && L.gs > -.5)) { this.ver = 'gs'; this.app1 = false; this.fl = 0; this.say(S.flap < .6 || S.gear < .9 ? 'On the glide path · Gear down, flaps 30, speed 140' : 'On the glide path', 3500); } else if (L.gs < -.6 && !this.high && this.ver === 'alt') { this.high = 1; this.say('Above the glide path · Descend with LVL CHG to catch it', 4000); } }
     return A;
   }

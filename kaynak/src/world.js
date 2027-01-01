@@ -5,17 +5,18 @@ import { AerialPerspectiveEffect, PrecomputedTexturesLoader, SkyLightProbe, SunD
 import { CLOUD_SHAPE_DETAIL_TEXTURE_SIZE, CLOUD_SHAPE_TEXTURE_SIZE, CloudsEffect } from '@takram/three-clouds';
 import { DataTextureLoader, STBNLoader, parseUint8Array } from '@takram/three-geospatial';
 import { TilesRenderer } from '3d-tiles-renderer';
-import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, TileCompressionPlugin, TileFlatteningPlugin, UnloadTilesPlugin, GLTFExtensionsPlugin } from '3d-tiles-renderer/plugins';
+import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, TileCompressionPlugin, UnloadTilesPlugin, GLTFExtensionsPlugin } from '3d-tiles-renderer/plugins';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
+import { Flats } from './flat.js';
 import { Slopes, flatTex, turn } from './ground.js';
-import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld } from './geo.js';
+import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
 import { RELIEF, RELIEF_HEAD, ReliefPass } from './relief.js';
 import { AIRPORTS, Airports, GND, apPos, clearMsl, runwayMsl, strips } from './airport.js';
 import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
 import { MASK, WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
-import { FallbackTerrain, mip, sharpMap } from './terrain.js';
+import { FallbackTerrain, elevPoint, mip, sharpMap } from './terrain.js';
 import { TaauPass } from './taau.js';
 import { Trees } from './trees.js';
 import { CityLights, NightPass } from './citylights.js';
@@ -187,17 +188,15 @@ export class World {
       const t = this.tiles = new TilesRenderer(); t.autoDisableRendererCulling = false;
       t.registerPlugin(kind === 'ion' ? new CesiumIonAuthPlugin({ apiToken: key, assetId: '2275207', autoRefreshToken: true }) : new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
       t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : (navigator.hardwareConcurrency || 4) >= 8 ? 6 : 4) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000 }));
-      const fp = this.fp = new TileFlatteningPlugin(); t.registerPlugin(fp); this.flats = new Map(); this.flatN(this.cam.position, 99);
-      // Yalnızca pistlere değen parçalar işlenir ve kopyalanır; ötekiler için bellek ve süre harcanmaz
-      const sp = new Sphere(), up = fp._updateTile.bind(fp); fp._updateTile = (tile) => { const bv = tile.engineData?.boundingVolume; if (bv) { bv.getSphere(sp); let hit = fp.positionsMap.has(tile); for (const f of this.flats.values()) if (f.s.center.distanceTo(sp.center) < f.s.radius + sp.radius) { hit = true; break; } if (!hit) { fp.positionsUpdated.add(tile); return; } } up(tile); };
+      this.flats = null;
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
       t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 2.1e9 : 1.3e9; t.lruCache.minBytesSize = big ? 1.7e9 : 1e9; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
       this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
-      this.scene.add(t.group);
-    } else { this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
+      this.flats = new Flats(t); this.flatN(this.cam.position, 99); this.scene.add(t.group);
+    } else { this.flats = null; this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
   }
   // Pist altını düzleştiren yüzeyler: yalnızca yakındakiler, her seferinde n tane
-  flatN(p, n = 1) { if (!this.fp) return; const D = (s) => Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2), id = (s) => s.ap + s.names[0]; for (const s of strips) { if (n <= 0) break; if (D(s) > 26000 || this.flats.has(id(s))) continue; const c = this.airports.flat(s); c.applyMatrix4(worldToECEF); c.updateMatrixWorld(true); c.geometry.computeBoundingSphere(); this.fp.addShape(c, U.clone().negate(), { threshold: Infinity, thresholdMode: 'flatten' }); this.flats.set(id(s), { m: c, s: c.geometry.boundingSphere.clone().applyMatrix4(c.matrixWorld) }); n--; } }
+  flatN(p, n = 1) { const F = this.flats; if (!F) return; for (const s of strips) { if (n <= 0) break; const id = s.ap + s.names[0]; if (F.has.has(id) || Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2) > 26000) continue; F.add(id, s, this.airports.surface(s)); n--; } }
   // Orijin taşındı (uzun uçuş). f: { M: eski→yeni dönüşüm, p(x, z), a }. Harita, atmosfer ve maskeler yeni eksene geçirilir.
   rebase(f) {
     this.epoch = (this.epoch || 0) + 1; for (const e of [this.ap, this.clouds, this.sun, this.sky]) e.worldToECEFMatrix.copy(worldToECEF); if (this.tiles) { this.tiles.group.matrix.copy(ecefToWorld); this.tiles.group.updateMatrixWorld(true); } else if (this.fb) { const o = this.fb.group; this.scene.remove(o); this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); }
@@ -233,7 +232,7 @@ export class World {
   // Zemin yüksekliği (MSL m). Pistte kesin değer, dışarıda karo veya yükseklik verisi.
   ground(x, z, force) {
     const rw = runwayMsl(x, z); if (rw !== null) { this.gh.valid = true; return rw; }
-    if (this.fb) { const h = this.fb.height(x, z); if (h !== null) this.gh.msl = h; return this.gh.msl; }
+    if (this.fb) { const h = this.fb.height(x, z); if (h !== null) this.gh.msl = h; else if (performance.now() - (this.gh.ask || -1e9) > 700) { this.gh.ask = performance.now(); const l = worldToLL({ x, y: 0, z }); elevPoint(l.lat, l.lon, 10).then((m) => { if (this.fb && this.fb.height(x, z) === null) this.gh.msl = m; }, () => {}); } return this.gh.msl; }
     const g = this.gh, now = performance.now(), d = Math.hypot(x - g.x, z - g.z); if (!force && (now - g.t < 90 || (d < 1.2 && now - g.t < 2000))) return g.smooth ?? g.msl;
     this.ray.set(new Vector3(x, TOPY, z), new Vector3(0, -1, 0)); this.ray.far = TOPY + 2500; this.ray.near = Math.max(0, TOPY - (this.probeY ?? TOPY) - 3);
     const hit = this.tiles && this.mapReady ? this.ray.intersectObject(this.tiles.group, true)[0] : null; this.ray.near = 0; if (hit) { g.msl = mslOf(hit.point); const cl = clearMsl(x, z); if (cl !== null && g.msl > cl && g.msl < cl + LUMP) g.msl = cl; g.valid = true; } g.x = x; g.z = z; g.t = now; g.smooth = g.smooth == null || force || Math.abs(g.smooth - g.msl) > 4 ? g.msl : lerp(g.smooth, g.msl, .45); return g.smooth;
@@ -254,7 +253,7 @@ export class World {
     this.season.uniforms.get('uNight').value = this.night ? 1 / this.exposure : 0;
     const H = this.haze.uniforms; H.get('uB').value = this.beta * (this.cov > .7 ? lerp(.12, 1, ov) : 1); H.get('uNt').value = .8 * (1 - smooth(-9, -5, this.sunEl)); const ci = this.cshade, day = smooth(-7, 5, this.sunEl), ib = lerp(.012, .42, day) * lerp(.65, 1.25, ci.hf) / this.exposure; H.get('uIn').value = ci.in > .004 ? Math.min(.05, ci.in * .6) : 0; H.get('uInC').value.setRGB(ib * lerp(1.12, 1, smooth(3, 20, this.sunEl)), ib, ib * lerp(.86, 1.04, smooth(3, 20, this.sunEl))); H.get('uWb').value = this.cloudsOn && !this.night ? ov * (this.cov >= 1 ? 1 : .65) : 0; this.clouds.cloudsPass.currentMaterial.uniforms.uGain.value = lerp(this.cov > .7 ? 1.25 : 1.8, .2, 1 - smooth(-7, -1, this.sunEl)); H.get('uTop').value = this.hazeTop; H.get('uGnd').value = GND - (this.hazeTop < 200 ? 36 : 91); const sc = this.sky.sh.coefficients[0], sl = this.sun.color, am = (sc.x + sc.y + sc.z) / 3 * (this.cockpit ? .75 : .05) + (this.sunEl < -1 ? (this.cockpit ? 1.6 - .5 * (this.nt || 0) : .5 - .44 * (this.nt || 0)) / this.exposure : 0); this.amb.color.setRGB(am * 1.08, am, am * .88); H.get('uCol').value.setRGB(sc.x * .30 + sl.r * .045 * shade, sc.y * .30 + sl.g * .045 * shade, sc.z * .30 + sl.b * .045 * shade); if (ov > 0) { const c = H.get('uCol').value, l = c.r * .3 + c.g * .55 + c.b * .15; c.setRGB(lerp(c.r, l * .97, ov * .7), lerp(c.g, l, ov * .7), lerp(c.b, l * 1.06, ov * .7)); }
     this.nightStep(dt, H, ov);
-    this.airports.update(cam.position); if (this.fp && (this.flK = (this.flK || 0) + 1) % 20 === 0) this.flatN(cam.position, 1); if (!IS_PIT) this.follow();
+    this.airports.update(cam.position); if (this.flats && (this.flK = (this.flK || 0) + 1) % 20 === 0) this.flatN(cam.position, 1); if (!IS_PIT) this.follow();
     { const g = this.gn, L = this.slopes.L; this.slopes.update(cam.position); for (const [l, t, c] of [[L[0], g.gnA, g.gcA], [L[1], g.gnB, g.gcB]]) if (l.m) { t.value = l.m.t; c.value.copy(l.m.c); } const a = L[0].m?.a || 0, b = L[1].m?.a || 0; g.gaAB.value.set(Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)); g.gCam.value.copy(cam.position); g.gRot.value.setFromMatrix4(cam.matrixWorld); }
     if (this.tiles) { this.tileStep(cam); const u = this.under0 ||= underlay(this.scene), g = this.gh.msl ?? 0; u.position.set(cam.position.x, (g < -5 ? g - 150 : -12) - mslOf({ x: cam.position.x, y: 0, z: cam.position.z }), cam.position.z); u.material.uniforms.uO.value.set(cam.position.x, cam.position.z); u.visible = true; } else if (this.under0) this.under0.visible = false; this.fb?.update(cam.position, this.q.tq);
     const W = this.water.uniforms, co = this.sky.sh.coefficients; if (this.waterPass.enabled) { this.sky.sh.coefficients.forEach((v, i) => W.get('uSH').value[i].copy(v)); W.get('uSun').value.copy(this.sunWorld); W.get('uSunE').value.set(sl.r, sl.g, sl.b).multiplyScalar(shade * (this.cov > .7 ? .1 : 1)); const hc = H.get('uCol').value; { const q = this.nHz || hc; W.get('uHz').value.set(q.r, q.g, q.b); } W.get('uT').value = this.time % 3600; W.get('uWind').value = Math.min(30, this.weather?.wind || 0); W.get('uPV').value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }

@@ -106,6 +106,8 @@ Press **Z** above 400 ft. It follows the route if one is close, otherwise it hol
 
 ### Long flights, such as New York to Istanbul
 
+**Routes near mountains:** the planner checks the terrain during climb, cruise and descent and aims to stay at least 1,000 ft above it. If needed it raises the cruise altitude, follows a valley, uses the other runway end, or adds climbing or descending turns near the airport. The map tells you in yellow what it changed. A runway end you pick yourself is kept.
+
 1. Choose departure and arrival on the map, choose a cruise altitude (31,000–37,000 ft) and press **Fly**.
 2. Take off and raise the gear. Above 400 ft press **7**. Retract the flaps above 210 kt.
 3. Above 3,000 ft, **0** speeds up time (2, 4, 8, 16 times) and **9** slows it down. At 16 times, New York to Istanbul takes less than an hour.

@@ -104,6 +104,8 @@ Geceleri, alacakaranlıkta ve görüş düşükken yanar. Kenar ışıkları bey
 
 ### Uzun uçuş (New York - İstanbul gibi)
 
+**Dağlık yerlerde rota:** Rota araziyi kendisi denetler. Kalkışta, seyirde ve inişte araziden en az 1.000 feet yukarıda kalmaya çalışır. Gerekirse seyir irtifasını yükseltir, vadiyi izler, öteki pist başını seçer ya da kalkıştan sonra veya inişten önce dönerek irtifa değiştirir. Ne yaptığını haritada sarı yazıyla söyler. Pist başını kendin seçersen ona dokunmaz.
+
 1. Haritada kalkış ve varışı seç, seyir irtifasını seç (31.000-37.000 feet), **Fly** de.
 2. Kalk, takımı topla. 400 feet'in üstünde **7**'ye bas. Hız 210'u geçince flapları kapat.
 3. 3.000 feet'in üstünde **0** zamanı hızlandırır (2, 4, 8, 16 kat), **9** yavaşlatır. 16 katta New York - İstanbul bir saatten kısa sürer.

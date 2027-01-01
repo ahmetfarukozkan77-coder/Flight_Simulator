@@ -1,7 +1,7 @@
 import '@fontsource/barlow/400.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import '@fontsource/barlow-condensed/500.css'; import '@fontsource/barlow-condensed/600.css'; import './style.css';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { FDM } from './fdm.js'; import { PLANES, plane, setPlane } from './planes.js'; import { World, QUALITY } from './world.js'; import { Aircraft, Precip } from './aircraft.js'; import { Input } from './input.js'; import { Audio } from './audio.js'; import { UI } from './ui.js'; import { Damage } from './damage.js'; import { Wreck } from './wreck.js'; import { inWater } from './water.js';
-import { PRESETS, WindModel, fetchLive, windComponents } from './weather.js'; import { AIRPORTS, apPos, bear, farRunways, getRunway, nearestRunway, rebuildAirports, runwayMsl, runways, GND } from './airport.js'; import { Follow, Gates, LONG, buildLong, buildRoute, moveRoute, pickRunway, safeCruise } from './route.js'; import { LOCAL, elevPoint } from './terrain.js';
+import { PRESETS, WindModel, fetchLive, windComponents } from './weather.js'; import { AIRPORTS, apPos, bear, farRunways, getRunway, nearestRunway, rebuildAirports, runwayMsl, runways, GND } from './airport.js'; import { Follow, Gates, LONG, buildLong, buildRoute, moveRoute, rankRunways } from './route.js'; import { planTerrain } from './ridge.js'; import { LOCAL, elevPoint } from './terrain.js';
 import { CITIES, HOME, IS_PIT, LANDMARKS, NEAR, RANGE, REGION, TZ, byId, declAt, distLL, setRegion } from './region.js';
 import { U, FT, KT, R2D, D2R, MAGVAR, clamp, lerp, llToWorld, mslOf, worldToLL, wrap360, wrap180, yOfMsl, LAT0, ecefToWorld, setOrigin, setVar, worldToECEF } from './geo.js';
 import { getSunDirectionECEF } from '@takram/three-atmosphere';
@@ -74,24 +74,29 @@ class App {
   resize() { this.world.resize(innerWidth, innerHeight); }
   toMenu(first) { this.state = 'menu'; this.settle = 0; this.warp = 1; this.ui.msg('', 0); if (this.ms.on) this.ms.quit(); this.input.enabled = false; document.querySelector('#hud').hidden = true; this.cam = 'menu'; this.menuT = 0; this.wx = this.weather(); this.menuSky(); this.place(true); this.ui.menu(); if (!first) this.theme(); }
   // --- uçuş planı
-  // Arazi yüzünden yükseltilen seyir irtifası (P.cr) yalnızca aynı kalkış, varış ve seçili irtifa için geçerlidir (P.crk)
-  planKey(P) { return [P.dep, P.arr, P.alt, P.dep || !P.pt ? '' : [P.pt.lat, P.pt.lon, P.pt.agl]].join('|'); }
-  raise(P, s) { if (!s.terrain) return; P.crk = this.planKey(P); P.cr = s.need > P.alt ? s.need : 0; }
+  // Araziye göre bulunan plan (P.tp) yalnızca aynı uçuş, uçak ve pist seçimi için geçerlidir (P.tpk)
+  planKey(P, e = this.legs(P)) { return [P.dep, P.arr, P.alt, P.dep || !P.pt ? '' : [P.pt.lat, P.pt.lon, P.pt.agl, P.pt.g], plane.id, e.from?.rw?.id, e.to?.id, REGION.lat.toFixed(2), REGION.lon.toFixed(2)].join('|'); }
   // Varış yüklü bölgeye sığmıyorsa uzun uçuş: büyük çember rotası
   isLong(P, from) { if (!P.arr) return false; const b = byId.get(P.arr.split(' ')[0]), a = from || (P.dep ? byId.get(P.dep.split(' ')[0]) : P.pt); return !!(a && b) && (!AIRPORTS[b.id] || distLL(a.lat, a.lon, b.lat, b.lon) > LONG); }
-  longRoute(P, live, alt) {
-    const S = this.S, b = byId.get(P.arr.split(' ')[0]), w = this.weather(); let from, a; if (live) { a = worldToLL(S.pos); from = S.ground ? { rw: nearestRunway(S.pos, S.psi * R2D) } : { x: S.pos.x, z: S.pos.z, hdg: S.psi * R2D, msl: S.msl * FT }; } else if (P.dep) a = byId.get(P.dep.split(' ')[0]); else { a = P.pt; const q = llToWorld(a.lat, a.lon, 0); from = { x: q.x, z: q.z, hdg: a.hdg, msl: (a.g ?? GND) + a.agl * FT }; }
-    from ||= { rw: pickRunway(P.dep, w, bear(a.lat, a.lon, b.lat, b.lon)) }; const c = alt || (!live && P.crk === this.planKey(P) && P.cr) || P.alt; return buildLong(from, P.arr, Math.max(c, Math.ceil((b.main[4] + 3000) / 500) * 500));
+  // Seçilen uçuşun uçları: kalkış, varış, aday pist başları ve en az seyir irtifası
+  legs(P, live) {
+    const w = this.weather(), S = this.S, long = !IS_PIT && this.isLong(P, live ? worldToLL(S.pos) : null), dep = P.dep || (P.pt ? null : HOME); let from = null, a;
+    if (live) { from = S.ground ? { rw: nearestRunway(S.pos, S.psi * R2D) } : { x: S.pos.x, z: S.pos.z, hdg: S.psi * R2D, msl: S.msl * FT }; a = S.pos; } else if (!dep) { a = llToWorld(P.pt.lat, P.pt.lon, 0); from = { x: a.x, z: a.z, hdg: P.pt.hdg, msl: (P.pt.g ?? GND) + P.pt.agl * FT }; } else a = apPos(dep.split(' ')[0]);
+    let h = null, to = null, c = P.alt || 3500, tos = []; if (long) { const b = byId.get(P.arr.split(' ')[0]), l = live || !dep ? worldToLL(a) : byId.get(dep.split(' ')[0]); h = bear(l.lat, l.lon, b.lat, b.lon); c = Math.max(c, Math.ceil((b.main[4] + 3000) / 500) * 500); }
+    else if (P.arr) { const b = apPos(P.arr.split(' ')[0]); if (a.distanceTo(b) > 500) h = wrap360(Math.atan2(b.x - a.x, -(b.z - a.z)) * R2D); tos = P.arr.includes(' ') ? [getRunway(P.arr)] : rankRunways(P.arr, w, h).slice(0, 4); to = tos[0]; }
+    const froms = from ? [from] : dep.includes(' ') ? [{ rw: getRunway(dep) }] : rankRunways(dep, w, h).slice(0, 4).map((rw) => ({ rw })); from = froms[0]; if (!IS_PIT && to) c = Math.max(c, Math.ceil((Math.max(to.elevFt, from.rw ? from.rw.elevFt : 0) + 1500) / 500) * 500); return { long, from, froms, to, tos, toId: P.arr, cruise: c };
   }
-  makeRoute(P, live, alt) {
-    if (!IS_PIT && this.isLong(P, live ? worldToLL(this.S.pos) : null)) return this.longRoute(P, live, alt);
-    const w = this.weather(), S = this.S; let from, a; if (live) { if (S.ground) from = { rw: nearestRunway(S.pos, S.psi * R2D) }; else from = { x: S.pos.x, z: S.pos.z, hdg: S.psi * R2D, msl: S.msl * FT }; a = S.pos; } else if (P.pt && !P.dep) { a = llToWorld(P.pt.lat, P.pt.lon, 0); from = { x: a.x, z: a.z, hdg: P.pt.hdg, msl: (P.pt.g ?? GND) + P.pt.agl * FT }; } else a = apPos((P.dep || HOME).split(' ')[0]);
-    const b = P.arr ? apPos(P.arr.split(' ')[0]) : null, h = b && a.distanceTo(b) > 500 ? wrap360(Math.atan2(b.x - a.x, -(b.z - a.z)) * R2D) : null; from ||= { rw: pickRunway(P.dep || HOME, w, h) }; const to = P.arr ? pickRunway(P.arr, w, h) : null; let c = alt || (!live && P.crk === this.planKey(P) && P.cr) || P.alt || 3500; if (!IS_PIT && to) c = Math.max(c, Math.ceil((Math.max(to.elevFt, from.rw ? from.rw.elevFt : 0) + 1500) / 500) * 500); return to ? buildRoute(from, to, c) : { from, to: null, gates: [], pts: [] };
+  makeRoute(P, live, tp) {
+    const e = this.legs(P, live); if (!P.arr) return { from: e.from, to: null, gates: [], pts: [] }; if (tp === undefined) tp = !live && P.tp && P.tpk === this.planKey(P, e) ? P.tp : null; const from = tp?.fr && e.from.rw ? { rw: getRunway(tp.fr) || e.from.rw } : e.from, c = Math.max(tp?.cr || 0, e.cruise);
+    return e.long ? buildLong(from, P.arr, c, tp) : buildRoute(from, (tp?.to && getRunway(tp.to)) || e.to, c, tp);
   }
+  // Rotayı araziye göre kurar; havadayken bulunan plan saklanmaz
+  async solve(P, live) { const e = this.legs(P, live), key = this.planKey(P, e), tp = await planTerrain(e); if (!live) { P.tp = tp; P.tpk = key; } return tp; }
+  terrainNote(tp, rt) { if (!tp) return ''; const n = (x) => Math.round(x).toLocaleString('en-US'), L = []; if (tp.cr) L.push(`Terrain on route ${n(tp.ter)} ft. Cruise raised to ${n(rt?.cruise || tp.cr)} ft.`); if (tp.sw && rt?.to) L.push(`Runways with clear terrain: ${[rt.from?.rw?.id, rt.to.id].filter(Boolean).join(' to ')}.`); if (tp.via) L.push('The route follows lower ground.'); if (tp.up) L.push(`Climb in ${tp.up} turn${tp.up > 1 ? 's' : ''} after takeoff.`); if (tp.dn) L.push(`Descend in ${tp.dn} turn${tp.dn > 1 ? 's' : ''} before landing.`); if (tp.bad) L.push(`Mountains are close to the ${plane.short} path here. Stay above the gates.`); else if (tp.over) L.push(`This is very high for the ${plane.short}.`); return L.join(' '); }
   async startPlan() { const P = this.opt.plan, st = this.state, n = this.pn = (this.pn || 0) + 1; this.opt.mode = 'route'; this.home(false); if (P.pt && !P.dep && P.pt.g == null) { this.ui.msg('Preparing location', 1200); try { P.pt.g = await elevPoint(P.pt.lat, P.pt.lon); } catch { P.pt.g = GND; } }
-    // Harita denetimi bitmeden Fly'a basıldıysa ya da bölge yeni yüklendiyse araziye şimdi bak; görevlerin irtifası sabittir
-    if (P.arr && !this.ms.keep && P.crk !== this.planKey(P)) { this.ui.msg('Checking terrain on the route', 1200); try { const s = await Promise.race([safeCruise(this.makeRoute(P, false, P.alt)), new Promise((r) => setTimeout(r, 4000))]); if (s) this.raise(P, s); } catch { /* arazi verisi yoksa seçili irtifa kalır */ } }
-    if (n !== this.pn || this.state !== st) return; this.save(); this.fly(); }
+    // Harita denetimi bitmeden Fly'a basıldıysa ya da bölge yeni yüklendiyse araziye şimdi bak; görevlerin rotası sabittir
+    let note = ''; if (P.arr && !this.ms.keep && P.tpk !== this.planKey(P)) { this.ui.msg('Checking terrain on the route', 20000); try { const tp = await Promise.race([this.solve(P), new Promise((r) => setTimeout(r, 20000))]); if (tp && n === this.pn && this.state === st) { this.home(false); note = this.terrainNote(tp, this.makeRoute(P, false, tp)); } } catch { /* arazi verisi yoksa olağan rota kalır */ } this.ui.msg('', 1); }
+    if (n !== this.pn || this.state !== st) return; this.save(); this.fly(); this.note = note; }
   again() { if (this.opt.mode === 'route' && this.opt.plan?.arr && !this.ms.on) this.startPlan(); else this.fly(); }
   // Seçilen yer yüklü bölgenin dışındaysa yeni bölgeyle yeniden aç
   goRegion(plan, reg, mission) { if (!mission) { this.opt.plan = plan; this.opt.mode = 'route'; this.save(); } try { localStorage.setItem('ucnehir.region', JSON.stringify(reg)); if (!mission) sessionStorage.setItem('ucnehir.go', '1'); } catch { this.ui.msg('Browser storage is off, could not change region', 3000); return; } this.audio.stopMusic?.(.3); this.ui.msg(`Loading ${reg?.name || 'Pittsburgh'}`, 9000); setTimeout(() => location.reload(), 250); }
@@ -135,7 +140,7 @@ class App {
   beginLoad() {
     this.settle = 1; this.settleT = this.settleA = 0; const w = this.world, S = this.S; w.preloadStart(); w.stopPose = { pos: S.pos.clone(), vel: new Vector3(), hdg: S.psi, rate: 0 }; this.input.enabled = false; const P = this.opt.mode === 'route' && this.follow ? `${this.route?.from?.rw?.ap || 'In the air'} to ${this.follow.rt.to.ap}` : S.ground ? this.rw?.id || '' : 'In the air'; this.ui.loader(REGION.name === 'En route' ? P : REGION.name, P);
   }
-  loaded() { this.settle = 0; this.world.pl = this.world.stop = null; this.ui.loader(null); if (this.state === 'fly') { this.input.enabled = true; this.last = performance.now(); this.canvas.focus?.(); this.hello?.(); this.hello = null; } }
+  loaded() { this.settle = 0; this.world.pl = this.world.stop = null; this.ui.loader(null); if (this.state === 'fly') { this.input.enabled = true; this.last = performance.now(); this.canvas.focus?.(); this.hello?.(); this.hello = null; if (this.note) { const t = this.note; this.note = ''; setTimeout(() => { if (this.state === 'fly') this.ui.msg(t, 9000); }, 4500); } } }
   // MFS'teki "Back on Track": uçağı onarıp rotadaki sıradaki kareye, rota yoksa olduğu yerin üstüne koyar
   backOnTrack() {
     const S = this.S, F = this.follow, G = F?.rt.gates, g = G?.[Math.min(F.i, G.length - 1)], gm = (this.gm ?? GND) / FT; let p, hdg, ft; if (g) { p = g.p.clone().addScaledVector(g.d, -500); hdg = wrap360(Math.atan2(g.d.x, -g.d.z) * R2D); ft = g.m / FT; F.pr = null; } else { p = S.pos.clone(); hdg = wrap360(S.psi * R2D); ft = Math.max(S.msl, gm + 1500); }

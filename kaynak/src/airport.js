@@ -140,8 +140,8 @@ function markTex(name, W, aniso, precision, L = 600) { // eşik + numara + nişa
 // Pistler yalnızca uçak yaklaşınca kurulur; kalabalık bölgelerde bellek dolmaz
 export class Airports {
   constructor(aniso = 8, mat) { this.aniso = aniso; this.conc = concreteTex(aniso); this.group = new Group(); this.points = new Group(); this.points.material = mat; this.live = new Map(); }
-  // Google haritasında pistin altını düzleştiren yüzey (yalnızca yakındaki pistler için)
-  flat(s) { return new Mesh(strip(s, -s.W / 2 - MARG, s.W / 2 + MARG, -OVER, s.len + OVER, -.12)); }
+  // Google haritasında pistin altını düzleştiren yüzeyin ızgarası: boyuna ve enine konumlar, yükseklikler (dünya y'si)
+  surface(s) { const w0 = -s.W / 2 - MARG, w1 = -w0, a0 = -OVER, a1 = s.len + OVER, g = strip(s, w0, w1, a0, a1, -.12), P = g.attributes.position, U = g.attributes.uv, sd = [], al = []; let m = 1; while (m < P.count && Math.abs(U.getY(m) - U.getY(0)) < 1e-7) m++; for (let k = 0; k < m; k++) sd.push(w0 + U.getX(k) * (w1 - w0)); for (let i = 0; i < P.count; i += m) al.push(a0 + U.getY(i) * (a1 - a0)); const y = new Float64Array(P.count); for (let i = 0; i < P.count; i++) y[i] = P.getY(i); g.dispose(); return { al, sd, y }; }
   drop(k, o) { this.live.delete(k); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); }
   clear() { for (const [k, o] of [...this.live]) this.drop(k, o); }
   update(p) {
