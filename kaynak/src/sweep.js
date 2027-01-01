@@ -51,18 +51,19 @@ function toggle(t, r) {
   q.visible = S; q.active = A; for (const c of t.children) toggle(c, r);
 }
 export class Sweep {
-  constructor(tiles) { this.t = tiles; this.g = null; this.keep = []; const M = tiles.lruCache, un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (!this.g) un(); }; }   // tarama sürerken parça silinmez
+  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache, un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (!this.g) un(); }; }   // tarama sürerken parça silinmez
   get busy() { return !!this.g; }
   // Bir adım ilerler; tarama bu çağrıda bittiyse true. ms: bu karede harcanabilecek süre
   step(ms) {
     const r = this.t; if (!r.root) { r.update(); return true; } const t0 = performance.now();
     if (!this.g) { r.dispatchEvent({ type: 'update-before' }); r.stats.tilesProcessed = 0; r.frameCount++; r.prepareForTraversal(); this.keep.length = 0; this.g = sliced(r.root, r, this.keep); }
-    for (;;) { if (this.g.next().done) break; if (performance.now() - t0 > ms) return false; }
-    if (performance.now() - t0 > ms * .5 && !this.last) { this.last = true; this.g = (function* () {})(); return false; } this.last = false; this.end(); return true;
+    // Son iki adım (hazır olanları bulma, gösterme) kendi karelerinde yapılır
+    const late = () => performance.now() - t0 > ms * .4; if (!this.st) { for (;;) { if (this.g.next().done) break; if (performance.now() - t0 > ms) return false; } this.st = 1; if (late()) return false; }
+    if (this.st === 1) { this.mid(); this.st = 2; if (late()) return false; } this.st = 0; this.end(); return true;
   }
+  mid() { const r = this.t, M = r.lruCache, U = r.usedSet; for (const t of U) M.markUnused(t); U.clear(); for (const t of this.keep) r.markTileUsed(t); this.keep.length = 0; leaves(r.root, r); }
   end() {
-    const r = this.t, { lruCache: M, usedSet: U, stats: s, queuedTiles: Q } = r; s.inFrustum = s.used = s.active = s.visible = s.refused = 0; for (const t of U) M.markUnused(t); U.clear(); for (const t of this.keep) r.markTileUsed(t); this.keep.length = 0;
-    leaves(r.root, r); visible(r.root, r); toggle(r.root, r); this.g = null; r.removeUnusedPendingTiles(); Q.sort(M.unloadPriorityCallback); let n = 0; for (; n < Q.length && !M.isFull(); n++) r.requestTileContents(Q[n]); s.refused += Q.length - n; Q.length = 0; r.queuedTileSet.clear(); M.scheduleUnload();
+    const r = this.t, { lruCache: M, stats: s, queuedTiles: Q } = r; s.inFrustum = s.used = s.active = s.visible = s.refused = 0; visible(r.root, r); toggle(r.root, r); this.g = null; r.removeUnusedPendingTiles(); Q.sort(M.unloadPriorityCallback); let n = 0; for (; n < Q.length && !M.isFull(); n++) r.requestTileContents(Q[n]); s.refused += Q.length - n; Q.length = 0; r.queuedTileSet.clear(); M.scheduleUnload();
     if (!(r.downloadQueue.running || r.parseQueue.running || r.processNodeQueue.running) && r.isLoading) { r.cachedSinceLoadComplete.clear(); s.inCacheSinceLoad = 0; r.dispatchEvent({ type: 'tiles-load-end' }); r.isLoading = false; } r.dispatchEvent({ type: 'update-after' });
   }
 }
