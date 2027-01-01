@@ -47,15 +47,18 @@ function build(m) {
   const n = K.length, ord = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => K[a] - K[b]), p = new Float32Array(n * 3), c = new Uint8Array(n * 4), k = new Uint8Array(n); for (let i = 0; i < n; i++) { const q = ord[i]; k[i] = K[q]; for (let j = 0; j < 3; j++) p[i * 3 + j] = P[q * 3 + j]; for (let j = 0; j < 4; j++) c[i * 4 + j] = C[q * 4 + j]; }
   const r = { p, c, k, v: new Float32Array(cars) }; T.set(m.id, { seg: new Float32Array(seg), D, N, gx, gz, z }); return r;
 }
-// Çizim işlemcide yapılır (willReadFrequently): ekran kartında yapılınca büyük şehirlerde on binlerce yol, oyunu bir saniyeye kadar durduruyordu.
-let cv = null;
-// Yerdeki ışık havuzu: yollar lamba renginde, yumuşak kenarlı çizilir. Alfa kullanılmaz; yoğunluk ayrı gider.
+// Yerdeki ışık havuzu: yollar lamba renginde, yumuşak kenarlı. Tuval kullanılmaz; büyük şehirlerde on binlerce yolu tuvale çizmek ekran kartını
+// bir saniyeye kadar tutuyordu. Her parçanın çevresindeki piksellere uzaklığa göre en parlak değer yazılır. Yoğunluk ayrı gider.
 function pool({ cx, cz, S, n, ids }) {
-  if (!cv || cv.width !== n) cv = new OffscreenCanvas(n, n); const g = cv.getContext('2d', { willReadFrequently: true }), k = n / S, dn = 128, d = new Uint8Array(dn * dn); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.lineCap = 'round'; g.globalCompositeOperation = 'lighten'; const L = [[2.1, .16], [.85, .8]];
-  for (const id of ids) { const t = T.get(id); if (!t) continue; for (const [w, a] of L) { let last = ''; for (let i = 0; i < t.seg.length; i += 7) { const s = t.seg, x0 = (s[i] - cx) * k + n / 2, y0 = (s[i + 1] - cz) * k + n / 2, x1 = (s[i + 2] - cx) * k + n / 2, y1 = (s[i + 3] - cz) * k + n / 2; if (Math.max(x0, x1) < -9 || Math.max(y0, y1) < -9 || Math.min(x0, x1) > n + 9 || Math.min(y0, y1) > n + 9) continue; const q = COL[s[i + 5]], f = Math.round(Math.min(1, s[i + 6]) * a * 16) / 16, st = `rgb(${q[0] * f | 0},${q[1] * f | 0},${q[2] * f | 0})`; if (st !== last) { g.strokeStyle = st; last = st; } g.lineWidth = Math.max(1.1, (s[i + 4] + 5) * k * w); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } }
+  const px = new Uint8Array(n * n * 4), k = n / S, dn = 128, d = new Uint8Array(dn * dn); for (let i = 3; i < px.length; i += 4) px[i] = 255;
+  const seg = (x0, y0, x1, y1, hi, ho, r, g, b) => {
+    const X = x1 - x0, Y = y1 - y0, L2 = X * X + Y * Y || 1e-9, e = ho + .5, e2 = e * e, a0 = Math.max(0, Math.floor(Math.min(x0, x1) - e)), a1 = Math.min(n - 1, Math.ceil(Math.max(x0, x1) + e)), b0 = Math.max(0, Math.floor(Math.min(y0, y1) - e)), b1 = Math.min(n - 1, Math.ceil(Math.max(y0, y1) + e));
+    for (let y = b0; y <= b1; y++) { const dy = y + .5 - y0; for (let x = a0, q = (y * n + a0) * 4; x <= a1; x++, q += 4) { const dx = x + .5 - x0; let t = (dx * X + dy * Y) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = dx - X * t, v = dy - Y * t, m = u * u + v * v; if (m >= e2) continue; const w = Math.sqrt(m), f = Math.max(.8 * Math.min(1, Math.max(0, hi + .5 - w)), .16 * Math.min(1, e - w)), R = r * f, G = g * f, B = b * f; if (R > px[q]) px[q] = R; if (G > px[q + 1]) px[q + 1] = G; if (B > px[q + 2]) px[q + 2] = B; } }
+  };
+  for (const id of ids) { const t = T.get(id); if (!t) continue; const s = t.seg; for (let i = 0; i < s.length; i += 7) { const x0 = (s[i] - cx) * k + n / 2, y0 = (s[i + 1] - cz) * k + n / 2, x1 = (s[i + 2] - cx) * k + n / 2, y1 = (s[i + 3] - cz) * k + n / 2; if (Math.max(x0, x1) < -9 || Math.max(y0, y1) < -9 || Math.min(x0, x1) > n + 9 || Math.min(y0, y1) > n + 9) continue; const q = COL[s[i + 5]], I = Math.min(1, s[i + 6]), W = (s[i + 4] + 5) * k / 2, hi = Math.max(.55, W * .85), ho = Math.max(.55, W * 2.1), c = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 20)); for (let j = 0; j < c; j++) seg(x0 + (x1 - x0) * j / c, y0 + (y1 - y0) * j / c, x0 + (x1 - x0) * (j + 1) / c, y0 + (y1 - y0) * (j + 1) / c, hi, ho, q[0] * I, q[1] * I, q[2] * I); }
     const { gx, gz, D, N } = t, X0 = Math.min(...gx), X1 = Math.max(...gx), Z0 = Math.min(...gz), Z1 = Math.max(...gz), i0 = Math.max(0, Math.floor(((X0 - cx) / S + .5) * dn)), i1 = Math.min(dn - 1, Math.ceil(((X1 - cx) / S + .5) * dn)), j0 = Math.max(0, Math.floor(((Z0 - cz) / S + .5) * dn)), j1 = Math.min(dn - 1, Math.ceil(((Z1 - cz) / S + .5) * dn));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = ((i + .5) / dn - .5) * S + cx, z = ((j + .5) / dn - .5) * S + cz, u = (x - X0) / (X1 - X0), v = (z - Z0) / (Z1 - Z0); if (u < 0 || v < 0 || u >= 1 || v >= 1) continue; d[j * dn + i] = Math.max(d[j * dn + i], D[(v * N | 0) * N + (u * N | 0)] * 255); } }
-  return { px: new Uint8Array(g.getImageData(0, 0, n, n).data.buffer), n, d };
+  return { px, n, d };
 }
 onmessage = ({ data: m }) => {
   try {
