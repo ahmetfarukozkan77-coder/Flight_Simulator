@@ -51,7 +51,8 @@ function toggle(t, r) {
   q.visible = S; q.active = A; for (const c of t.children) toggle(c, r);
 }
 export class Sweep {
-  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache, un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (!this.g) un(); }; }   // tarama sürerken parça silinmez
+  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache, un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (this.g) return; const n = performance.now(); if (n - (this.ut || 0) < 1500 && M.cachedBytes < M.maxBytesSize * .97) return; this.ut = n; un(); };   // binlerce parçayı sıralamak pahalı; en çok 1,5 saniyede bir
+    }   // tarama sürerken parça silinmez
   get busy() { return !!this.g; }
   // Bir adım ilerler; tarama bu çağrıda bittiyse true. ms: bu karede harcanabilecek süre
   step(ms) {
