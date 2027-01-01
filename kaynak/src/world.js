@@ -9,6 +9,7 @@ import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, TileCompressionPlugin, Unlo
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Ahead } from './ahead.js';
 import { Flats } from './flat.js';
+import { Sweep } from './sweep.js';
 import { Slopes, flatTex, turn } from './ground.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
@@ -191,7 +192,7 @@ export class World {
       this.flats = null;
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
       t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 2.1e9 : 1.3e9; t.lruCache.minBytesSize = big ? 1.7e9 : 1e9; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
-      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
+      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); this.sweep = new Sweep(t); this.tMs = 0; t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
       this.flats = new Flats(t); this.flatN(this.cam.position, 99); this.scene.add(t.group);
     } else { this.flats = null; this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
   }
@@ -299,14 +300,15 @@ export class World {
     const U = this.upq; for (let i = 0; U && U.length && i < (this.settling ? 12 : 2); i++) { const [tile, m] = U.shift(); if (tile.internal?.loadingState === 4 && m.map?.image) this.renderer.initTexture(m.map); }
   }
   tileStep(cam) {
-    const t = this.tiles, c = this.tcam, now = performance.now(), q = this.tq, cu = this.tCost || 0;
+    const t = this.tiles, c = this.tcam, now = performance.now(), q = this.tq, cu = this.tCost || 0, go = (ms) => { const b = performance.now(), end = this.sweep.step(ms); this.tMs += performance.now() - b; if (end) { this.ahead.stale(); this.tCost = lerp(cu, this.tMs, .15); this.tMs = 0; } };
+    if (this.sweep.busy) return go(5);
     // Yavaş bilgisayarda tarama seyrekleşir, işlemci uçuşa ve harita açmaya kalır
     if (q && this.mapReady && (now - q.t < cu * 3 || ((now - q.t < Math.max(50, cu * 6) || !q.n++) && q.q.angleTo(cam.quaternion) < .02 && Math.abs(q.f - cam.fov) < .3 && q.p.distanceToSquared(cam.position) < 1600))) return;
     this.tq = { n: 0, t: now, q: cam.quaternion.clone(), p: cam.position.clone(), f: cam.fov }; const f = Math.min(120, cam.fov + 4 + Math.min(5, cu * .12)), m = Math.tan(f * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); c.position.copy(cam.position); c.quaternion.copy(cam.quaternion); c.fov = f; c.aspect = cam.aspect; c.near = cam.near; c.far = cam.far; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
     t.setCamera(c); t.errorTarget = this.q.err * (this.scale < .55 ? 1.25 : 1); const k = Math.max(.8, Math.min(1, this.scale)) * m; t.setResolution(c, this.w * this.pr * k, this.h * this.pr * k); { const A = this.ahead; { const M = t.lruCache, over = M.cachedBytes > (M.minBytesSize + M.maxBytesSize) / 2; this.lim = clamp((this.lim ?? 1) + (over ? -.006 : M.cachedBytes < M.minBytesSize * .98 ? .0008 : 0), .1, 1); }      // bellek dolmaya başlarsa önce arkadaki ayrıntı azalır, öndeki değil
-      if (!this.settling) A.all = lerp(A.all, MOB ? 0 : .5, .02); if (A.all > this.lim) A.all = this.lim; this.ahead.stopAt = this.settling ? this.stop : null; } this.ahead.update(this.aheadWanted === false ? null : this.motion || (this.stop && this.stopPose), cam, this.w * this.pr, this.h * this.pr, cu, this.ft); const b = performance.now();
+      if (!this.settling) A.all = lerp(A.all, MOB ? 0 : .5, .02); if (A.all > this.lim) A.all = this.lim; this.ahead.stopAt = this.settling ? this.stop : null; } this.ahead.update(this.aheadWanted === false ? null : this.motion || (this.stop && this.stopPose), cam, this.w * this.pr, this.h * this.pr, cu, this.ft);
     // Ufka yakın karolar çok yatık görünür; uzakta daha az ayrıntı istenir. Yüksekten bakınca bu sınır uzaklaşır.
-    t.errorFalloff = t.errorTarget * 1.25; t.errorFalloffDensity = 1 / Math.max(11000, 4.5 * (mslOf(cam.position) - (this.gh.msl || 0))); t.update(); this.ahead.stale(); this.tCost = lerp(cu, performance.now() - b, .15);
+    t.errorFalloff = t.errorTarget * 1.25; t.errorFalloffDensity = 1 / Math.max(11000, 4.5 * (mslOf(cam.position) - (this.gh.msl || 0))); go(this.settling || !this.mapReady ? 1e9 : 5);
   }
   // Uçuştan önceki yükleme: çevre her yönde tam ayrıntıyla, sonra kalkış yönündeki birkaç durak. Bitince null döner.
   preload(dt, S) {
