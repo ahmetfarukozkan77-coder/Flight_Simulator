@@ -296,7 +296,7 @@ export class World {
   }
   // Uçuştan önceki yükleme: çevre her yönde tam ayrıntıyla, sonra kalkış yönündeki birkaç durak. Bitince null döner.
   preload(dt, S) {
-    if (!this.tiles) { const p = this.loading; return p < 1 && (this.plT = (this.plT || 0) + dt) < 25 ? p : null; } const A = this.ahead, t = this.tiles, q = t.stats; this.pl ||= { i: 0, t: 0, idle: 0, all: 0, n: 0 }; const L = this.pl; L.t += dt; L.all += dt; if (!this.mapReady) return 0; A.all = 1;
+    if (!this.tiles) { const p = this.loading; return p < 1 && (this.plT = (this.plT || 0) + dt) < 25 ? p : null; } const A = this.ahead, t = this.tiles, q = t.stats; this.pl ||= { i: 0, t: 0, idle: 0, all: 0, n: 0 }; const L = this.pl, now = performance.now(); dt = Math.min(1.5, (now - (L.at || now)) / 1000); L.at = now; L.t += dt; L.all += dt; if (!this.mapReady) return 0; A.all = 1;
     const busy = q.queued + q.downloading + t.parseQueue.items.length + t.parseQueue.currJobs + this.upq.length; L.peak = Math.max(L.peak || 0, busy); L.idle = busy === 0 ? L.idle + dt : 0; const STOP = S ? [[0, 0], [2500, 250], [7000, 700], [13000, 1300]] : [[0, 0]], n = STOP.length;
     if ((L.idle > .5 && L.t > 1.5) || L.t > (L.i ? 22 : 75)) { L.i++; L.t = L.idle = 0; L.peak = 0; if (L.i >= n) { this.pl = null; this.stop = null; return null; } } this.stop = L.i && S ? STOP[L.i] : null; const f = L.peak ? 1 - busy / L.peak : 0, v = (L.i ? .55 + (L.i - 1 + f) * .45 / (n - 1) : f * .55); return (this.plV = Math.max(this.plV || 0, Math.min(.99, v)));
   }

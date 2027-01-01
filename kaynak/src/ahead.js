@@ -4,17 +4,21 @@ import { Euler, PerspectiveCamera, Vector3 } from 'three';
 import { clamp } from './geo.js';
 import { MOB } from './mob.js';
 const h0 = (_, w) => Math.min(1500, w * .7);
+// Kutu görüş alanında mı: önce çevreleyen küreyle bakılır, yalnızca kenarda kalanlarda kitaplığın kesin hesabı yapılır
+const inside = (bv, fr) => { const o = bv.obb || bv.regionObb; if (!o || bv.sphere) return bv.intersectsFrustum(fr); let s = bv.ks; if (!s) { const P = o.points, c = new Vector3(); for (const p of P) c.addScaledVector(p, .125); let r = 0; for (const p of P) r = Math.max(r, c.distanceTo(p)); s = bv.ks = { c, r: r * 1.0001 + .01 }; } let all = true; for (const p of fr.planes) { const d = p.distanceToPoint(s.c); if (d < -s.r) return false; if (d < s.r) all = false; } return all || bv.intersectsFrustum(fr); };
 export class Ahead {
   constructor(tiles) {
     this.t = tiles; this.cam = new PerspectiveCamera(70, 2, 5, 60000); this.on = false; this.side = 0; this.sT = 0; this.v = new Vector3(); this.e = new Euler(0, 0, 0, 'YXZ'); this.k = MOB ? .34 : .5; this.all = MOB ? 0 : .5; this.R = 60000;
-    const base = tiles.calculateTileViewError.bind(tiles);
     // Karo yalnızca ön kamera için gerekiyorsa indirme ve açma kuyruğunda arkaya geçer (büyük sayı önce iner)
     tiles.calculateTileViewError = (tile, out) => {
-      base(tile, out); const I = tiles.cameraInfo[0];
+      // Kitaplıktaki hesabın aynısı, ama her uzaklık ve görünürlük bir kez bulunur (karo taraması kareleri uzatmasın)
+      const C = tiles.cameraInfo, n = tiles.cameras.length, I = C[0], bv = tile.engineData.boundingVolume, ge = tile.geometricError; let see = false, se = 0, sd = Infinity, me = 0, md = Infinity, d0 = 0, in0 = false;
+      for (let i = 0; i < n; i++) { const d = bv.distanceToPoint(C[i].position), e = d === 0 ? Infinity : ge / (d * C[i].sseDenominator), v = inside(bv, C[i].frustum); if (i === 0) { d0 = d; in0 = v; } if (v) { see = true; if (e > se) se = e; if (d < sd) sd = d; } if (e > me) me = e; if (d < md) md = d; }
+      out.inView = see; out.error = see ? se : me; out.distanceFromCamera = see ? sd : md;
       // Uçağın çevresi bakılmayan yönlerde de (yarım ayrıntıyla, uçuştan önce tam) hazır tutulur: arkaya dönünce boşluk görünmez
-      if (I && this.all > .05) { const d = Math.max(1, tile.engineData.boundingVolume.distanceToPoint(I.position)); if (d < this.R || tile.geometricError > 2500) { const e = tile.geometricError / (d * I.sseDenominator) * this.all; if (!out.inView) { out.inView = true; out.error = e; out.distanceFromCamera = d; tile.round = true; } else { if (e > out.error) out.error = e; tile.round = false; } } } if (!this.on || !I) { tile.priority = 3; tile.aE = undefined; tile.aF = true; return; }
+      if (I && this.all > .05) { const d = Math.max(1, d0); if (d < this.R || ge > 2500) { const e = ge / (d * I.sseDenominator) * this.all; if (!out.inView) { out.inView = true; out.error = e; out.distanceFromCamera = d; tile.round = true; } else { if (e > out.error) out.error = e; tile.round = false; } } } if (!this.on || !I) { tile.priority = 3; tile.aE = undefined; tile.aF = true; return; }
       const p = tile.parent; if (p && p.aF === false) { tile.aF = false; tile.priority = out.inView ? 2 : 1; return; }
-      const bv = tile.engineData.boundingVolume, d = bv.distanceToPoint(I.position), f = d * tiles.errorFalloffDensity; tile.aE = d ? tile.geometricError / (d * I.sseDenominator) - tiles.errorFalloff * (1 - Math.exp(-f * f)) : Infinity; tile.aF = out.inView && bv.intersectsFrustum(I.frustum);
+      const d = d0, f = d * tiles.errorFalloffDensity; tile.aE = d ? tile.geometricError / (d * I.sseDenominator) - tiles.errorFalloff * (1 - Math.exp(-f * f)) : Infinity; tile.aF = in0;
       // Bir karo ancak kardeşlerinin hepsi hazırken netleşir; bu yüzden ekran dışındaki kardeşler de aynı önceliği alır
       tile.priority = (tile.aF || p?.aF) && (!p || p.aE === undefined || p.aE > tiles.errorTarget) ? 3 : out.inView ? (tile.round ? 1.5 : 2) : 1;
     };
