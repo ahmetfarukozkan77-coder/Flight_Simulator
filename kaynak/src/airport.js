@@ -85,8 +85,8 @@ export function clearMsl(x, z) {
   }
   return best;
 }
-// Bu nokta bir pist kaplamasının üstünde mi (pay: m)
-export const onRunway = (x, z, m = 0) => strips.some((s) => { const dx = x - s.A.x, dz = z - s.A.z, a = dx * s.dir.x + dz * s.dir.z; return a > -m && a < s.len + m && Math.abs(dx * s.right.x + dz * s.right.z) < s.W / 2 + m; });
+// (cx, cz) çevresindeki r metrelik alanda pist varsa, bir noktanın kaplamanın üstünde olup olmadığını söyleyen işlev; yoksa null
+export function runwaysIn(cx, cz, r) { const L = strips.filter((s) => Math.hypot((s.A.x + s.B.x) / 2 - cx, (s.A.z + s.B.z) / 2 - cz) < r + s.len / 2), m = 1; return !L.length ? null : (x, z) => L.some((s) => { const dx = x - s.A.x, dz = z - s.A.z, a = dx * s.dir.x + dz * s.dir.z; return a > -m && a < s.len + m && Math.abs(dx * s.right.x + dz * s.right.z) < s.W / 2 + m; }); }
 export const apPos = (id) => { const S = strips.filter((s) => s.ap === id).sort((a, b) => b.len - a.len)[0]; return S ? S.A.clone().lerp(S.B, .5) : null; };
 const on = (r, p) => { const x = p.x - r.thr.x, z = p.z - r.thr.z, a = x * r.dir.x + z * r.dir.z; return a > -60 && a < r.len + 60 && Math.abs(x * r.right.x + z * r.right.z) < r.W / 2 + 8; };
 export function nearestRunway(pos, hdg) {

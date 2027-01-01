@@ -13,7 +13,7 @@ export const CLOUDQ = {
   ultra: { k: 'high', s: 1, fine: .45, sun: 3, far: 2e5 },
 };
 export function setupClouds(cl, q) {
-  const Q = CLOUDQ[q], m = cl.cloudsPass.currentMaterial; cl.qualityPreset = Q.k; cl.resolution.scale = Q.s; cl.haze = false; cl.lightShafts = false; cl.turbulence = q === 'ultra';
+  const Q = CLOUDQ[q], m = cl.cloudsPass.currentMaterial; cl.qualityPreset = Q.k; cl.resolution.scale = cl.baseS = Q.s; cl.haze = false; cl.lightShafts = false; cl.turbulence = q === 'ultra';
   cl.clouds.maxIterationCountToSun = Q.sun; cl.clouds.minSecondaryStepSize = 120; cl.clouds.maxRayDistance = Q.far; cl.skyLightScale = .55; cl.groundBounceScale = .6;
   m.uniforms.uGain = new Uniform(1.8); m.uniforms.uFine = new Uniform(Q.fine); let s = m.fragmentShader; const rp = (a, b) => { if (s.split(a).length !== 2) console.error('Cloud shader has changed:', a); else s = s.replace(a, () => b); };
   rp('uniform float powderScale;', 'uniform float powderScale; uniform float uGain;');

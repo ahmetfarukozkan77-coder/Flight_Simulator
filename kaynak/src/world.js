@@ -14,7 +14,7 @@ import { Slopes, flatTex, turn } from './ground.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
 import { RELIEF, RELIEF_HEAD, ReliefPass } from './relief.js';
-import { AIRPORTS, Airports, GND, apPos, clearMsl, onRunway, runwayMsl, strips } from './airport.js';
+import { AIRPORTS, Airports, GND, apPos, clearMsl, runwaysIn, runwayMsl, strips } from './airport.js';
 import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
 import { MASK, WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
 import { FallbackTerrain, elevPoint, mip, sharpMap } from './terrain.js';
@@ -146,7 +146,7 @@ export class World {
     
     this.blob = this.makeBlob(); this.scene.add(this.blob); this.trees = new Trees(Math.min(4, r.capabilities.getMaxAnisotropy())); this.trees.setQ(q); this.scene.add(this.trees.group);
     this.ray = new Raycaster(); this.ray.firstHitOnly = true; this.gh = { x: 1e9, z: 1e9, msl: GND, t: 0 };
-    this.time = 0; this.slopes = new Slopes(); this.lights = new CityLights(this.cam); this.lights.onRw = onRunway; this.airports = new Airports(Math.min(8, r.capabilities.getMaxAnisotropy()), this.lights.rw); this.scene.add(this.airports.group); this.lights.scene.add(this.airports.points); this.moonWorld = new Vector3(0, 1, 0); this.moonUp = 0; this.setupPost(); this.map = null; this.date = new Date();
+    this.time = 0; this.slopes = new Slopes(); this.lights = new CityLights(this.cam); this.lights.onRw = runwaysIn; this.airports = new Airports(Math.min(8, r.capabilities.getMaxAnisotropy()), this.lights.rw); this.scene.add(this.airports.group); this.lights.scene.add(this.airports.points); this.moonWorld = new Vector3(0, 1, 0); this.moonUp = 0; this.setupPost(); this.map = null; this.date = new Date();
   }
   blobJet() { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.filter = 'blur(5px)'; x.fillStyle = '#000'; x.translate(256, 256); const k = 12.4, P = (...a) => { x.beginPath(); a.forEach(([u, v], i) => i ? x.lineTo(u * k, v * k) : x.moveTo(u * k, v * k)); x.fill(); }; x.beginPath(); x.roundRect(-1.9 * k, -19.5 * k, 3.8 * k, 37 * k, 20); x.fill(); for (const s of [1, -1]) { P([s * 1.5, -5.5], [s * 17.3, 3.2], [s * 17.3, 4.6], [s * 6, 2.4], [s * 1.5, 2.6]); P([s * .4, 14.6], [s * 6.6, 18], [s * 6.6, 19.2], [s * .4, 18.6]); x.fillRect((s * 4.9 - 1) * k, -5.2 * k, 2 * k, 4.4 * k); } return new CanvasTexture(c); }
   makeBlob() { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(4px)'; x.fillStyle = '#000'; x.translate(128, 128); const k = 20; x.beginPath(); x.roundRect(-5.6 * k, -1.1 * k, 11.2 * k, 1.55 * k, 8); x.fill(); x.beginPath(); x.ellipse(0, .9 * k, .55 * k, 3.6 * k, 0, 0, 7); x.fill(); x.fillRect(-1.7 * k, 3.9 * k, 3.4 * k, .8 * k);
@@ -224,7 +224,7 @@ export class World {
     getSunDirectionECEF(this.date, this.sunDir); getMoonDirectionECEF(this.date, this.moonDir); for (const e of [this.ap, this.clouds, this.sun, this.sky]) e.sunDirection.copy(this.sunDir); this.ap.moonDirection.copy(this.moonDir);
     const E = ecefToWorld.elements, s = this.sunDir; const W = (v, t) => t.set(E[0] * v.x + E[4] * v.y + E[8] * v.z, E[1] * v.x + E[5] * v.y + E[9] * v.z, E[2] * v.x + E[6] * v.y + E[10] * v.z).normalize(); W(s, this.sunWorld); W(this.moonDir, this.moonWorld); this.moonUp = smooth(-.02, .25, this.moonWorld.y) * clamp((1 - this.sunWorld.dot(this.moonWorld)) / 2, 0, 1) ** 1.4; W(new Vector3(-.8676, -.1981, .4560).applyMatrix4(getECIToECEFRotationMatrix(this.date)), this.galPole ||= new Vector3());
     const el = Math.asin(clamp(this.sunWorld.y, -1, 1)) * 57.2958; this.sunEl = el;
-    this.expT = el > 25 ? lerp(10, 6.2, smooth(25, 65, el)) : el > 5 ? lerp(15, 10, (el - 5) / 20) : el > -2 ? lerp(42, 15, (el + 2) / 7) : el > -8 ? lerp(420, 42, (el + 8) / 6) : 700; const nt = el < -5; if (nt !== this.night) { this.night = nt; this.ap.sunLight = this.ap.skyLight = !nt; } this.exposure ||= this.expT;
+    this.expT = el > 25 ? lerp(10, 6.2, smooth(25, 65, el)) : el > 5 ? lerp(15, 10, (el - 5) / 20) : el > -2 ? lerp(42, 15, (el + 2) / 7) : el > -8 ? lerp(420, 42, (el + 8) / 6) : 700; const nt = el < -5; if (nt !== this.night) { this.night = nt; this.ap.sunLight = this.ap.skyLight = !nt; this.clouds.resolution.scale = this.clouds.baseS * (nt ? .72 : 1); } this.exposure ||= this.expT;
   }
   // İç çözünürlük: dünya bu ölçekte çizilir. Kokpit, göstergeler ve son görüntü her zaman ekran çözünürlüğündedir.
   get scale() { return this.res === 'net' ? Math.max(1, this.q.scale) : this.res === 'hiz' ? .5 : clamp(this.q.scale * (this.dyn || 1), .5, 1.25); }
