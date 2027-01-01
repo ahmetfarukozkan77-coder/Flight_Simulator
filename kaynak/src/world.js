@@ -11,11 +11,11 @@ import { Ahead } from './ahead.js';
 import { Flats } from './flat.js';
 import { Sweep } from './sweep.js';
 import { Slopes, flatTex, turn } from './ground.js';
-import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, worldToLL } from './geo.js';
+import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, llhToEcef, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
 import { RELIEF, RELIEF_HEAD, ReliefPass } from './relief.js';
 import { AIRPORTS, Airports, GND, apPos, clearMsl, runwaysIn, runwayMsl, strips } from './airport.js';
-import { CITIES, IS_PIT, NEAR, REGION, US, distLL } from './region.js';
+import { CITIES, IS_PIT, NEAR, REGION, US, distLL, geoid } from './region.js';
 import { MASK, WaterEffect, maskU, waterAround, waterFar, waterGLSL, waterMask } from './water.js';
 import { FallbackTerrain, elevPoint, mip, sharpMap } from './terrain.js';
 import { TaauPass } from './taau.js';
@@ -192,11 +192,11 @@ export class World {
     if (kind === 'google' || kind === 'ion') {
       const t = this.tiles = new TilesRenderer(); t.autoDisableRendererCulling = false;
       t.registerPlugin(kind === 'ion' ? new CesiumIonAuthPlugin({ apiToken: key, assetId: '2275207', autoRefreshToken: true }) : new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true }));
-      t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : (navigator.hardwareConcurrency || 4) >= 8 ? 6 : 4) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000 }));
+      t.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(MOB ? 3 : (navigator.hardwareConcurrency || 4) >= 8 ? 6 : 4) })); t.registerPlugin(new TileCompressionPlugin({ disableMipmaps: false })); const dm = navigator.deviceMemory || 4, B = this.budget = MOB ? 0 : dm >= 16 ? 3.4e9 : dm >= 8 ? 1.6e9 : .7e9; t.registerPlugin(new UnloadTilesPlugin({ delay: MOB ? 1500 : 6000, bytesTarget: MOB ? 0 : B + 3e8 }));
       this.flats = null;
       t.group.matrixAutoUpdate = false; t.group.matrix.copy(ecefToWorld); t.group.matrixWorldNeedsUpdate = true;
-      t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { const big = (navigator.deviceMemory || 4) >= 8; t.lruCache.maxBytesSize = big ? 2.1e9 : 1.3e9; t.lruCache.minBytesSize = big ? 1.7e9 : 1e9; t.lruCache.maxSize = 12000; t.lruCache.minSize = 9000; } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
-      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); this.sweep = new Sweep(t); this.tMs = 0; t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
+      t.errorTarget = this.q.err; if (MOB) { t.lruCache.maxBytesSize = 3.6e8; t.lruCache.minBytesSize = 2.4e8; t.lruCache.maxSize = 4000; t.lruCache.minSize = 2500; } else { t.lruCache.maxBytesSize = B + 9e8; t.lruCache.minBytesSize = B + 5e8; t.lruCache.maxSize = 30000; t.lruCache.minSize = 26000; } { const M = t.lruCache, f = M.unloadPriorityCallback; M.unloadPriorityCallback = (a, b) => (!a.keep !== !b.keep ? (a.keep ? -1 : 1) : f(a, b)); } const an = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); t.downloadQueue.maxJobsPerOrigin = MOB ? 12 : 32; t.parseQueue.maxJobs = 6; t.maxDepth = Infinity;
+      this.tcam = new PerspectiveCamera(); this.tq = null; t.setCamera(this.tcam); this.ahead = new Ahead(t); this.sweep = new Sweep(t); this.tMs = 0; t.addEventListener('load-error', (e) => { if (!this.mapReady) { this.mapError = e.error?.message || 'Could not load map'; } }); this.upq = []; t.addEventListener('load-model', ({ scene, tile }) => { scene?.traverse((o) => { const m = o.material?.map; if (m) { if (tile?.priority === 3 || this.settling) this.upq.push([tile, o.material]); m.anisotropy = an; if (o.material.isMeshBasicMaterial) sharpMap(o.material); if (!m.generateMipmaps && !m.isCompressedTexture && !m.mipmaps?.length) m.generateMipmaps = true; if (m.minFilter === LinearFilter) m.minFilter = LinearMipMapLinearFilter; m.needsUpdate = true; } }); this.mapReady = true; this.mapError = null; });
       this.flats = new Flats(t); this.flatN(this.cam.position, 99); this.scene.add(t.group);
     } else { this.flats = null; this.fb = new FallbackTerrain(this.renderer); this.fb.maxZ = 16; this.scene.add(this.fb.group); this.mapReady = true; }
   }
@@ -317,10 +317,15 @@ export class World {
   // Uçuştan önceki yükleme: çevre her yönde tam ayrıntıyla, sonra kalkış yönündeki birkaç durak. Bitince null döner.
   preload(dt, S) {
     if (!this.tiles) { const p = this.loading; return p < 1 && (this.plT = (this.plT || 0) + dt) < 25 ? p : null; } const A = this.ahead, t = this.tiles, q = t.stats; this.pl ||= { i: 0, t: 0, idle: 0, all: 0, n: 0 }; const L = this.pl, now = performance.now(); dt = Math.min(1.5, (now - (L.at || now)) / 1000); L.at = now; L.t += dt; L.all += dt; if (!this.mapReady) return 0; A.all = 1;
-    const busy = q.queued + q.downloading + t.parseQueue.items.length + t.parseQueue.currJobs + this.upq.length; L.peak = Math.max(L.peak || 0, busy); L.idle = busy === 0 ? L.idle + dt : 0; const STOP = S ? [[0, 0], [2500, 250], [7000, 700], [13000, 1300]] : [[0, 0]], n = STOP.length;
-    if ((L.idle > .5 && L.t > 1.5) || L.t > (L.i ? 22 : 75)) { L.i++; L.t = L.idle = 0; L.peak = 0; if (L.i >= n) { this.pl = null; this.stop = null; return null; } } this.stop = L.i && S ? STOP[L.i] : null; const f = L.peak ? 1 - busy / L.peak : 0, v = (L.i ? .55 + (L.i - 1 + f) * .45 / (n - 1) : f * .55); return (this.plV = Math.max(this.plV || 0, Math.min(.99, v)));
+    const busy = q.queued + q.downloading + t.parseQueue.items.length + t.parseQueue.currJobs + this.upq.length, P = S && this.plan?.length ? this.plan : null, STOP = S ? [[0, 0], [2500, 250], [7000, 700], [13000, 1300]] : [[0, 0]], n = P ? P.length + 1 : STOP.length; L.peak = Math.max(L.peak || 0, busy); L.idle = busy === 0 && !this.sweep.busy ? L.idle + dt : 0;
+    if ((L.idle > (L.i ? .35 : .5) && L.t > (L.i ? .8 : 1.5)) || L.t > (L.i ? P ? 60 : 22 : 75)) {
+      // Bellek payı dolduysa kalan duraklar uçarken yüklenir
+      L.i++; L.t = L.idle = 0; L.peak = 0; if (L.i >= n || (P && t.lruCache.cachedBytes > this.budget)) { this.preloadEnd(); return null; }
+      if (P) { A.all = .5; const g = geoid(P[L.i - 1].p[0].lat, P[L.i - 1].p[0].lon); A.obs = P[L.i - 1].p.map((o) => ({ p: llhToEcef(o.lat, o.lon, o.h + g), k: o.k })); this.tq = null; }
+    } this.stop = !P && L.i && S ? STOP[L.i] : null; const f = L.peak ? 1 - busy / L.peak : 0, z = P ? 1 / (n + 1) * 2 : .55, v = L.i ? z + (L.i - 1 + f) * (1 - z) / (n - 1) : f * z; this.plN = L.i && P ? P[L.i - 1].name : ''; return (this.plV = Math.max(this.plV || 0, Math.min(.99, v)));
   }
-  preloadStart() { this.pl = null; this.plT = 0; this.plV = 0; this.stop = null; }
+  preloadStart(plan) { this.pl = null; this.plT = 0; this.plV = 0; this.stop = null; this.plan = MOB ? null : plan; if (this.tiles) { this.ahead.obs = null; for (const t of this.tiles.lruCache.itemSet.keys()) t.keep = false; } }
+  preloadEnd() { this.pl = this.stop = this.plan = null; if (this.tiles) this.ahead.obs = null; }
   get loading() { return this.fb ? (this.fb.loaded < 12 ? this.fb.loaded / 12 : 1) : this.tiles ? (this.mapReady ? clamp(this.tiles.loadProgress ?? .5, 0, 1) : 0) : 0; }
   attributions() { const r = this.lights.on && this.lights.has ? ' · Night lights: © OpenStreetMap, OpenMapTiles, OpenFreeMap' : ''; return this.mapCredit() + r; }
   mapCredit() { if (!this.tiles) return (US ? 'Imagery: USGS The National Map' : 'Imagery: Sentinel-2 cloudless © EOX (Copernicus Sentinel 2020)') + ' · Elevation: Mapzen/AWS Terrain Tiles'; return (this.tiles.getAttributions() || []).map((a) => a.type === 'image' ? '' : a.value).filter(Boolean).join(' · '); }
