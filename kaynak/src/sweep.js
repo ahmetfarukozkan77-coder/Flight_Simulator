@@ -51,11 +51,11 @@ function toggle(t, r) {
   q.visible = S; q.active = A; for (const c of t.children) toggle(c, r);
 }
 export class Sweep {
-  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache; this.un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (!this.g) this.trim(); }; }   // tarama sürerken parça silinmez
+  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache; this.un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => this.trim(); }   // tarama sürerken parça silinmez
   // Bellek dolunca en eski parçaları siler. Kitaplık her seferinde bütün listeyi karşılaştırarak sıralıyor (10 bin parçada 20-30 ms);
   // burada sıra sayıyla bulunur ve silme işi karelere bölünür. Öncelik aynı: yol üstü parçaları en son, en uzun süredir görülmeyen ve en derindeki önce.
   trim() {
-    const M = this.t.lruCache, { itemSet: A, usedSet: U, loadedSet: D, resourceTracker: B } = M, by = B.getTotalBytes(), hard = by > M.maxBytesSize || A.size > M.maxSize; if (by <= M.minBytesSize && A.size <= M.minSize) { this.old = null; return; } const t0 = performance.now();
+    if (this.g) return; const M = this.t.lruCache, { itemSet: A, usedSet: U, loadedSet: D, resourceTracker: B } = M, by = B.getTotalBytes(), hard = by > M.maxBytesSize || A.size > M.maxSize; if (by <= M.minBytesSize && A.size <= M.minSize) { this.old = null; return; } const t0 = performance.now();
     if (!this.old) {
       if (t0 - (this.ut || 0) < 1500 && !hard && by < M.maxBytesSize * .97) return; this.ut = t0; const L = []; for (const t of A.keys()) if (!U.has(t)) L.push(t); if (!L.length) { if (hard) this.un(); return; }
       const K = new Float64Array(L.length); for (let i = 0; i < L.length; i++) { const t = L[i]; K[i] = ((t.keep ? 2e10 : 0) + (D.has(t) ? 1e10 : 0) + Math.max(0, t.traversal?.lastFrameVisited || 0) * 1024 + 1023 - Math.min(1023, Math.max(0, t.internal.depthFromRenderedParent))) * 65536 + i; } K.sort();
