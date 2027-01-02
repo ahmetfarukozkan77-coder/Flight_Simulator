@@ -2,30 +2,17 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Texture, LinearMipmapLinearFilter, Vector3 } from 'three';
 import { llToWorld, yOfMsl, LAT0, LON0, D2R, R2D, worldToLL, mslOf } from './geo.js';
 import { GND, runwayMsl } from './airport.js';
-import { inUS, lowLand } from './region.js';
-const lon2x = (l, z) => (l + 180) / 360 * 2 ** z, lat2y = (p, z) => (1 - Math.asinh(Math.tan(p * D2R)) / Math.PI) / 2 * 2 ** z;
-const x2lon = (x, z) => x / 2 ** z * 360 - 180, y2lat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * R2D;
+import { inUS } from './region.js';
+import { ELEV, S2, decode, elevData, env, lat2y, llToPx, lon2x, wrapX, x2lon, y2lat } from './yer.js';
+export { S2, elevData, llToPx, wrapX };
 const ZE = 13, GRID = 32, ZMIN = 10;
 // ABD: USGS hava fotoğrafı. Dışarısı: Sentinel-2 uydu görüntüsü (10 m/piksel, en çok 14. düzey)
-export const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-export const S2 = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`, USGS = (z, x, y, b = '.') => LOCAL ? `${b}/tiles/img/${z}/${y}/${x}` : `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
+export const LOCAL = env.local;
+export const USGS = (z, x, y, b = '.') => LOCAL ? `${b}/tiles/img/${z}/${y}/${x}` : `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
 // Oyun kendi sunucusuyla açıldıysa karolar oradan (önbellekli), bir web adresinden açıldıysa doğrudan kaynaktan gelir
-const ELEV = (z, x, y, b = '.') => LOCAL ? `${b}/tiles/elev/${z}/${x}/${y}.png` : `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 export const tileUS = (z, x, y) => inUS(y2lat(y + .5, z), x2lon(x + .5, z));
-export const wrapX = (x, z) => ((x % 2 ** z) + 2 ** z) % 2 ** z;
-function decodeAny(b, la, lo) { // dünya geneli: imkânsız değerleri at, denizi sıfıra çek
-  const c = new OffscreenCanvas(256, 256), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const p = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536), low = lowLand(la, lo);
-  for (let i = 0; i < 65536; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1] + p[i * 4 + 2] / 256 - 32768; const bad = (v) => v > 8900 || v < -11500;
-  for (let i = 0; i < 65536; i++) { const x = i & 255, l = x ? h[i - 1] : NaN, u = i > 255 ? h[i - 256] : NaN, r = x < 255 ? h[i + 1] : NaN, w = h[i]; if (bad(w)) { h[i] = l === l ? l : u === u ? u : r === r && !bad(r) ? r : 0; continue; } if (l === l && r === r && !bad(r) && Math.abs(w - l) > 900 && Math.abs(w - r) > 900 && (w > l) === (w > r)) h[i] = l; }
-  for (let i = 0; i < 65536; i++) if (h[i] < 0 && !(low && h[i] > -440)) h[i] = 0; return h;
-}
-const nearPit = (la, lo) => Math.abs(la - 40.35) < 1 && Math.abs(lo + 79.95) < 1.3, decode = (b, z, x, y) => { const la = y2lat(y + .5, z), lo = x2lon(x + .5, z); return nearPit(la, lo) ? decodeElev(b) : decodeAny(b, la, lo); };
-function decodeElev(b) { const c = new OffscreenCanvas(256, 256), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const p = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1] + p[i * 4 + 2] / 256 - 32768; let ok = h.find((v) => v > 120 && v < 1300) ?? 300; for (let i = 0; i < 65536; i++) { if (h[i] > 120 && h[i] < 1300) ok = h[i]; else h[i] = i > 255 ? h[i - 256] : ok; } return h; } // kaynaktaki bozuk noktaları da düzeltir
-const pts = new Map();
 // Harita ekranı için tek nokta yüksekliği (MSL m)
 export async function elevPoint(lat, lon, z = 13) { const fx = lon2x(lon, z) * 256, fy = lat2y(lat, z) * 256; return (await elevData(z, fx >> 8, fy >> 8))[(Math.floor(fy) & 255) * 256 + (Math.floor(fx) & 255)]; }
-export const llToPx = (lat, lon, z) => [lon2x(lon, z) * 256, lat2y(lat, z) * 256];
-export function elevData(z, x, y) { const k = `${z}/${wrapX(x, z)}/${y}`; let p = pts.get(k); if (!p) { p = fetch(ELEV(z, wrapX(x, z), y)).then((r) => { if (!r.ok) throw new Error('elevation ' + r.status); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((b) => decode(b, z, x, y)); pts.set(k, p); if (pts.size > 160) pts.delete(pts.keys().next().value); p.catch(() => pts.delete(k)); } return p; }
 // Ağaç örtüsü için yer görüntüsü (tek karo)
 export async function groundBitmap(z, x, y) { const us = tileUS(z, x, y), X = wrapX(x, z), r = await fetch(us ? USGS(z, X, y) : S2(z, X, y)); if (!r.ok) throw new Error('imagery ' + r.status); return createImageBitmap(await r.blob()); }
 // Düşük iç çözünürlükte bile dokular ekran çözünürlüğüne göre seçilsin

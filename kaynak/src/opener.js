@@ -47,11 +47,11 @@ export class Opener {
   }
   // Karede kaç parçanın oyuna alınacağı: kare uzarsa azalır, akıcıysa artar; süre sınırı da vardır
   step(raw, med, free) {
-    this.free = free; const q = this.t.parseQueue, R = this.ready, top = R.reduce((a, o) => Math.max(a, o.tile.priority || 0), 0), lo = clamp(med * (top === 2 ? .03 : .042), .4, 1.5); if (raw > med + 20) this.rate = Math.max(lo, this.rate * .75); else this.rate = clamp(this.rate + (raw > med + 8 ? 0 : .05), lo, Math.max(lo, MOB ? 2 : 5));
-    this.js = Math.min(4, this.js + Math.min(2, this.rate)); this.left = Math.min(this.left + this.rate, Math.max(2, this.rate * 1.5)); if (q.items.length) q.scheduleJobRun(); if (!R.length) return;
+    this.free = free; const q = this.t.parseQueue, R = this.ready, top = R.reduce((a, o) => Math.max(a, o.tile.priority || 0), 0), lo = clamp(med * (top === 2 ? .03 : MOB ? .042 : .07), .4, MOB ? 1.5 : 2.5); if (raw > med + 20) { if (this.did) this.rate = Math.max(lo, this.rate * .8); } else this.rate = clamp(this.rate + (raw > med + 8 ? 0 : .05), lo, Math.max(lo, MOB ? 2 : 5));
+    this.js = Math.min(4, this.js + Math.min(2, this.rate)); this.left = Math.min(this.left + this.rate, Math.max(2, this.rate * 1.5)); if (q.items.length) q.scheduleJobRun(); this.did = 0; if (!R.length) return;
     // Ekran kartı önceki dokuları bitirmeden yenisi yığılmaz; yoksa gönderme işi kareyi bekletir
     const G = this.r.getContext(), F = this.F; while (F.length && (G.isContextLost() || G.getSyncParameter(F[0].s, G.SYNC_STATUS) === G.SIGNALED || F[0].n++ > 240)) { const f = F.shift(); G.deleteSync(f.s); this.out -= f.k; } const most = (free ? 48 : 12) - this.out; if (most <= 0) return; this.up = 0;
-    const a = performance.now(), max = free ? 24 : clamp(med * .2, 2, 4); R.sort((x, y) => q.priorityCallback ? q.priorityCallback(x.tile, y.tile) : 0); let n = free ? 60 : Math.floor(this.left);
+    this.did = 1; const a = performance.now(), max = free ? 24 : clamp(med * .2, 2, 4); R.sort((x, y) => q.priorityCallback ? q.priorityCallback(x.tile, y.tile) : 0); let n = free ? 60 : Math.floor(this.left);
     while (R.length && n > 0 && this.up < most && performance.now() - a < max) { const o = R.pop(); if (o.signal.aborted) { o.ok(); continue; } n--; this.left--; this.take(o); } if (this.up && !G.isContextLost()) { F.push({ s: G.fenceSync(G.SYNC_GPU_COMMANDS_COMPLETE, 0), k: this.up, n: 0 }); this.out += this.up; G.flush(); } if (free) this.left = 0; this.ms += performance.now() - a;
   }
 }

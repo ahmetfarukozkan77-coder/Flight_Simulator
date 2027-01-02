@@ -26,6 +26,14 @@ export class Ahead {
       const d = d0, f = d * tiles.errorFalloffDensity; tile.aE = d ? tile.geometricError / (d * I.sseDenominator) - tiles.errorFalloff * (1 - Math.exp(-f * f)) : Infinity; tile.aF = in0;
       // Bir karo ancak kardeşlerinin hepsi hazırken netleşir; bu yüzden ekran dışındaki kardeşler de aynı önceliği alır
       tile.priority = (tile.aF || p?.aF) && (!p || p.aE === undefined || p.aE > tiles.errorTarget) ? 3 : out.inView ? (tile.round ? 1.5 : 2) : 1;
+      // Ekrandaki parçalardan önce en bulanık ve ekranın ortasına en yakın olanın ayrıntısı açılır. Anahtar üst parçadan gelir:
+      // kardeşler birlikte biter ve görüntü hemen netleşir, yarım kalmış gruplar birikmez
+      let w = 1; const o = bv.ks; if (in0 && o) { const q = I.position, n = I.frustum.planes[5].normal, x = o.c.x - q.x, y = o.c.y - q.y, z = o.c.z - q.z, l = Math.hypot(x, y, z); if (l > o.r) { const a = Math.max(0, Math.acos(clamp((x * n.x + y * n.y + z * n.z) / l, -1, 1)) - o.r / l); w = Math.max(.25, 1 / (1 + 6 * a * a)); } } else if (!in0) w = .25;
+      tile.look = tile.aE * w; tile.key = p?.look ?? Infinity;
+    };
+    const lib = tiles.downloadQueue.libCb ||= tiles.downloadQueue.priorityCallback; tiles.downloadQueue.priorityCallback = tiles.parseQueue.priorityCallback = (a, b) => {
+      const x = a.priority || 0, y = b.priority || 0; if (x !== y) return x > y ? 1 : -1;
+      if (x === 3) { const u = a.internal.hasUnrenderableContent, v = b.internal.hasUnrenderableContent; if (u !== v) return u ? 1 : -1; const k = a.key, l = b.key; if (k !== l && k === k && l === l) return k > l ? 1 : -1; } return lib(a, b);
     };
   }
   // Artık gerekmeyen ama inmiş karolar açma sırasının sonuna geçer; yoksa yeni görünen yerlerin önünü tıkarlar
