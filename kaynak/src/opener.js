@@ -35,8 +35,8 @@ export class Opener {
     const meshes = r.meshes.map((L) => L.map((p) => { const g = new BufferGeometry(); for (const k in p.at) { const a = p.at[k]; g.setAttribute(k, new BufferAttribute(a.a, a.s, a.n)); } if (p.I) g.setIndex(new BufferAttribute(p.I, 1)); const b = new Box3(new Vector3(...p.lo), new Vector3(...p.hi)), s = new Sphere(); b.getCenter(s.center); s.radius = b.min.distanceTo(b.max) / 2; g.boundingBox = b; g.boundingSphere = s; return [g, mats[p.mat]]; }));
     const node = (n) => { const L = n.mesh < 0 ? [] : meshes[n.mesh], o = L.length === 1 ? new Mesh(...L[0]) : new Group(); if (L.length > 1) for (const m of L) o.add(new Mesh(...m)); if (n.m) { o.matrix.fromArray(n.m); o.matrix.decompose(o.position, o.quaternion, o.scale); } for (const k of n.kids) o.add(node(k)); return o; };
     const scene = new Group(); for (const n of r.nodes) scene.add(node(n)); if (r.rtc) { scene.position.fromArray(r.rtc); }
-    // Doku açılırken gönderilir; sonraya kalırsa parçalar göründüğü anda topluca gider ve kare uzar. Telefonda bellek az olduğu için yalnızca ekrandakiler
-    if (this.free || tile.priority >= (MOB ? 3 : 1.5)) for (const t of tex) { this.r.initTexture(t); this.up++; } this.n++; return { scene, scenes: [scene], asset: { copyright: r.copyright }, parser: null };
+    // Yalnızca ekrandaki parçanın dokusu hemen gönderilir. Hepsi gönderilince ekran kartının belleği doluyor ve kare 16 ms'den 55 ms'ye çıkıyor (ölçüldü)
+    if (tile.priority === 3 || this.free) for (const t of tex) { this.r.initTexture(t); this.up++; } this.n++; return { scene, scenes: [scene], asset: { copyright: r.copyright }, parser: null };
   }
   // Sıradaki parçalar işçilere verilir. Liste dosyaları (json) ana iş parçacığında işlendiği için karede sayılıdır.
   pump(q) {
