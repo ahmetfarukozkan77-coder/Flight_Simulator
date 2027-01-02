@@ -104,6 +104,7 @@ class App {
   applyRoute(rt) { if (!rt) return; this.opt.mode = 'route'; this.save(); this.route = rt; this.follow = new Follow(rt); this.action('resume'); if (this.world.tiles && !MOB) this.beginLoad(); this.ui.msg(`New destination ${rt.to.id}`, 2200); }
   // Uçağı moda göre konumlandır
   place(menu) {
+    if (this.audio.gear) this.audio.gear.w = null;
     this.warp = 1; this.home(menu); this.follow = null; this.route = null; let m = menu ? 'free' : this.opt.mode, plan = null; if (m === 'route') plan = this.route = this.makeRoute(this.opt.plan ||= { dep: HOME, arr: null, alt: 3500 }); let rw = getRunway(this.opt.rw) || homeRw(); if (menu && !Q.get('at')) rw = homeRw(); if (plan) rw = plan.from.rw || plan.to || homeRw(); if (!rw) m = m === 'route' ? m : 'none'; if (plan?.to) this.follow = new Follow(plan); if (plan?.from.rw) m = 'free';
     const c = this.input, o = { weather: this.wx }, G0 = IS_PIT ? 1000 : Math.round(rw ? rw.elevFt : GND / FT); const at = (al, sd = 0) => { const x = rw.thr.x + rw.dir.x * al + rw.right.x * sd, z = rw.thr.z + rw.dir.z * al + rw.right.z * sd; const l = worldToLL({ x, y: 0, z }); return { ...l, x, z }; };
     if (m === 'free' || m === 'takeoff') { const p = at(menu ? 95 : plane.jet ? 45 : 28); Object.assign(o, { flaps: menu ? 0 : plane.v.toFlap || 0, trim: plane.v.toTrim, lat: p.lat, lon: p.lon, hdg: rw.hdg, kias: 0, groundFt: (runwayMsl(p.x, p.z) ?? rw.elevFt * FT) / FT, running: !menu }); c.reset({ parking: true, trim: plane.v.toTrim, flaps: menu ? 0 : plane.v.toFlap || 0 }); }
@@ -197,7 +198,7 @@ class App {
     this.ground(dt, S, c); this.lesson(dt, S, c);
   }
   touch(S) {
-    const f = this.lastFpm; this.wasAir = false; this.audio.once('screech', clamp(.2 + Math.abs(f) / 900, .2, .8), .95 + Math.random() * .1); this.rumble(clamp(-f / 700, .15, 1), clamp(-f / 500, .2, 1), 180); this.dmg.shake = Math.max(this.dmg.shake, clamp(-f / 900, 0, .8)); if (f < -450) this.dmg.say(`Hard landing · ${Math.round(-f)} ft/min`, 0, 4500); const n = nearestRunway(S.pos, S.psi * R2D) || { id: '', ap: '', thr: S.pos, dir: new Vector3(0, 0, -1), right: new Vector3(1, 0, 0), len: 0, W: 0 }, d = S.pos.clone().sub(n.thr), al = d.dot(n.dir), sd = d.dot(n.right), on = al > -20 && al < n.len && Math.abs(sd) < n.W / 2;
+    const f = this.lastFpm; this.wasAir = false; this.rumble(clamp(-f / 700, .15, 1), clamp(-f / 500, .2, 1), 180); this.dmg.shake = Math.max(this.dmg.shake, clamp(-f / 900, 0, .8)); if (f < -450) this.dmg.say(`Hard landing · ${Math.round(-f)} ft/min`, 0, 4500); const n = nearestRunway(S.pos, S.psi * R2D) || { id: '', ap: '', thr: S.pos, dir: new Vector3(0, 0, -1), right: new Vector3(1, 0, 0), len: 0, W: 0 }, d = S.pos.clone().sub(n.thr), al = d.dot(n.dir), sd = d.dot(n.right), on = al > -20 && al < n.len && Math.abs(sd) < n.W / 2;
     if (this.dmg.seq) return; this.td = { f, al, sd, on, rw: n, kias: S.kias, g: this.fdm.maxG }; const g = f > -120 ? 'Very smooth' : f > -250 ? 'Good' : f > -450 ? 'Hard' : 'Very hard'; this.ui.msg(`${g} · ${Math.round(-f)} ft/min`, 2600);
   }
   score(t) { let s = 100; s -= clamp((-t.f - 100) / 5, 0, 45); s -= clamp(Math.abs(t.sd) * 1.6 - 2, 0, 28); s -= clamp(Math.abs(t.al - (plane.jet ? 420 : 330)) / 14 - 8, 0, 25); if (!t.on) s = Math.min(s, 20); if (this.dmg.any) s = Math.min(s, this.dmg.grounded ? 10 : 45); return Math.max(0, Math.round(s)); }

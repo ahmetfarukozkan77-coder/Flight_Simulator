@@ -20,7 +20,7 @@ class Grid {
   at(M, e, n) { const i = Math.round((e - this.x) / CELL), j = Math.round((-n - this.z) / CELL); return i < 0 || j < 0 || i >= this.w || j >= this.h ? NaN : M[j * this.w + i]; }
 }
 const makeGrid = async (fr, P, marg, rad) => { // P: kapsanacak noktalar {e, n}
-  let g, t; inFrame(fr, () => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.e); c = Math.max(c, p.e); b = Math.min(b, -p.n); d = Math.max(d, -p.n); } g = new Grid(a - marg, b - marg, c + marg, d + marg); const L = Math.max(g.w, g.h) * CELL; t = g.map(L > 150000 ? 9 : L > 75000 ? 10 : 11); }); await g.load(t); g.fill(rad); return g;
+  let g, t; inFrame(fr, () => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of P) { if (p.r) marg = Math.max(marg, p.r * 2.3 + 2000); a = Math.min(a, p.e); c = Math.max(c, p.e); b = Math.min(b, -p.n); d = Math.max(d, -p.n); } g = new Grid(a - marg, b - marg, c + marg, d + marg); const L = Math.max(g.w, g.h) * CELL; t = g.map(L > 150000 ? 9 : L > 75000 ? 10 : 11); }); await g.load(t); g.fill(rad); return g;
 };
 // Araziden kaçınan yol: 1 km'lik ızgarada en ucuz yol (yükseklik arttıkça pahalılaşır), sonra gereksiz köşeler atılır
 function valley(g, a, b, ref, k, R) {
