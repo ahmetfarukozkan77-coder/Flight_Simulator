@@ -12,7 +12,14 @@ export function yer(k, a) {
   a.fr = { lat: LAT0, lon: LON0, gd: GEOID }; if (W === null) try { if (typeof OffscreenCanvas === 'undefined') W = 0; else { W = new YerWorker(); W.onmessage = ({ data: m }) => { const p = P.get(m.id); P.delete(m.id); m.e ? p?.no(new Error(m.e)) : p?.ok(m.r); }; W.onerror = drop; } } catch (e) { drop(e); }
   if (!W) return DIRECT[k](a); return new Promise((ok, no) => { P.set(++id, { ok, no }); W.postMessage({ id, k, a, env: { local: env.local, base: new URL('.', location.href).href.replace(/\/$/, '') } }); });
 }
-async function slopeMap(cx, cz, S, n, z) { const { o } = await yer('slopes', { cx, cz, S, n, z }), t = new DataTexture(o, n, n, RGFormat, UnsignedByteType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return { t, c: new Vector3(cx, cz, S), a: 0 }; }
+// Büyük dokular ekran kartına tek seferde gönderilince kare 0,1-0,2 sn bekliyordu; satır satır, karelere bölünerek gönderilir
+let R = null; export const useGL = (r) => { R = r; };
+export async function drip(t, fmt, type, perRow) {
+  const { data, width: w, height: h } = t.image, n = Math.max(1, Math.floor(524288 / (perRow * data.BYTES_PER_ELEMENT))); if (!R) return t; t.source.dataReady = false; t.needsUpdate = true; R.initTexture(t); const g = R.getContext(), tx = R.properties.get(t).__webglTexture;
+  for (let y = 0; y < h; y += n) { if (!R.properties.has(t) || R.properties.get(t).__webglTexture !== tx || g.isContextLost()) break; R.state.activeTexture(g.TEXTURE0); R.state.bindTexture(g.TEXTURE_2D, tx); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, y, w, Math.min(n, h - y), g[fmt], g[type], data, y * perRow); R.state.unbindTexture(); await new Promise((ok) => requestAnimationFrame(ok)); }
+  t.source.dataReady = true; return t;
+}
+async function slopeMap(cx, cz, S, n, z) { const { o } = await yer('slopes', { cx, cz, S, n, z }), t = new DataTexture(o, n, n, RGFormat, UnsignedByteType); t.minFilter = t.magFilter = LinearFilter; await drip(t, 'RG', 'UNSIGNED_BYTE', n * 2); return { t, c: new Vector3(cx, cz, S), a: 0 }; }
 // Uçağı izleyen iki kademe: yakında 24 km (24 m/piksel), uzakta 200 km (~200 m/piksel)
 export class Slopes {
   constructor() { this.L = [{ S: 24000, n: 1024, z: 12 }, { S: 200000, n: 1024, z: 9 }]; this.v = 0; }

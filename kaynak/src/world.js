@@ -11,7 +11,7 @@ import { Ahead } from './ahead.js';
 import { Flats } from './flat.js';
 import { Sweep } from './sweep.js';
 import { Opener } from './opener.js';
-import { Slopes, flatTex, turn } from './ground.js';
+import { Slopes, flatTex, turn, useGL } from './ground.js';
 import { ecefToWorld, worldToECEF, clamp, lerp, smooth, mslOf, yOfMsl, FT, LAT0, U, llToWorld, llhToEcef, worldToLL } from './geo.js';
 import { MOB } from './mob.js';
 import { RELIEF, RELIEF_HEAD, ReliefPass } from './relief.js';
@@ -147,7 +147,7 @@ export class World {
     
     this.blob = this.makeBlob(); this.scene.add(this.blob); this.trees = new Trees(Math.min(4, r.capabilities.getMaxAnisotropy())); this.trees.setQ(q); this.scene.add(this.trees.group);
     this.ray = new Raycaster(); this.ray.firstHitOnly = true; this.gh = { x: 1e9, z: 1e9, msl: GND, t: 0 };
-    this.time = 0; this.slopes = new Slopes(); this.lights = new CityLights(this.cam); this.lights.onRw = runwaysIn; this.airports = new Airports(Math.min(8, r.capabilities.getMaxAnisotropy()), this.lights.rw); this.scene.add(this.airports.group); this.lights.scene.add(this.airports.points); this.moonWorld = new Vector3(0, 1, 0); this.moonUp = 0; this.setupPost(); this.map = null; this.date = new Date();
+    this.time = 0; useGL(r); this.slopes = new Slopes(); this.lights = new CityLights(this.cam); this.lights.onRw = runwaysIn; this.airports = new Airports(Math.min(8, r.capabilities.getMaxAnisotropy()), this.lights.rw); this.scene.add(this.airports.group); this.lights.scene.add(this.airports.points); this.moonWorld = new Vector3(0, 1, 0); this.moonUp = 0; this.setupPost(); this.map = null; this.date = new Date();
   }
   blobJet() { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.filter = 'blur(5px)'; x.fillStyle = '#000'; x.translate(256, 256); const k = 12.4, P = (...a) => { x.beginPath(); a.forEach(([u, v], i) => i ? x.lineTo(u * k, v * k) : x.moveTo(u * k, v * k)); x.fill(); }; x.beginPath(); x.roundRect(-1.9 * k, -19.5 * k, 3.8 * k, 37 * k, 20); x.fill(); for (const s of [1, -1]) { P([s * 1.5, -5.5], [s * 17.3, 3.2], [s * 17.3, 4.6], [s * 6, 2.4], [s * 1.5, 2.6]); P([s * .4, 14.6], [s * 6.6, 18], [s * 6.6, 19.2], [s * .4, 18.6]); x.fillRect((s * 4.9 - 1) * k, -5.2 * k, 2 * k, 4.4 * k); } return new CanvasTexture(c); }
   makeBlob() { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(4px)'; x.fillStyle = '#000'; x.translate(128, 128); const k = 20; x.beginPath(); x.roundRect(-5.6 * k, -1.1 * k, 11.2 * k, 1.55 * k, 8); x.fill(); x.beginPath(); x.ellipse(0, .9 * k, .55 * k, 3.6 * k, 0, 0, 7); x.fill(); x.fillRect(-1.7 * k, 3.9 * k, 3.4 * k, .8 * k);

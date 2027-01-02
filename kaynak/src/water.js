@@ -5,7 +5,7 @@ import { curvGLSL, llToWorld, worldToLL } from './geo.js';
 import { strips } from './airport.js';
 import { IS_PIT, US, inUS } from './region.js';
 import { NHD, get, polys } from './yer.js';
-import { yer } from './ground.js';
+import { drip, yer } from './ground.js';
 export const MASK = IS_PIT ? { x: -8000, z: -7000, s: 64000, n: 4096 } : { x: 0, z: 0, s: 96000, n: 4096 };
 const Qy = (l, w) => NHD + l + '/query?' + new URLSearchParams({ where: w, geometry: '-80.45,40.12,-79.5,40.75', geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, spatialRel: 'esriSpatialRelIntersects', outFields: 'areasqkm', maxAllowableOffset: .00004, geometryPrecision: 5, f: 'geojson' });
 async function shapes() {
@@ -19,13 +19,13 @@ export async function waterMask(aniso) {
   const t = new CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = LinearFilter; t.generateMipmaps = false; t.anisotropy = Math.min(4, aniso); t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t;
 }
 // Pittsburgh dışı: maske arka planda hazırlanır, burada yalnızca ekran kartına gönderilir (hesap: yer.js)
-const LV = 512, lin = (t) => { t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
+const LV = 512, lin = (t) => { t.minFilter = t.magFilter = LinearFilter; return t; };
 export async function waterAround(cx, cz, aniso) {
   const l = worldToLL({ x: cx, y: 0, z: cz }), R = strips.filter((s) => Math.hypot(s.A.x - cx, s.A.z - cz) <= 96000).map((s) => ({ A: { x: s.A.x, z: s.A.z }, B: { x: s.B.x, z: s.B.z }, dir: { x: s.dir.x, z: s.dir.z }, W: s.W })), m = await yer('around', { cx, cz, us: inUS(l.lat, l.lon), strips: R }), { S, cpu, lev } = m;
-  const t = lin(new DataTexture(m.mask, m.n, m.n, RedFormat, UnsignedByteType)), L = lin(new DataTexture(m.hf, LV, LV, RedFormat, HalfFloatType)); t.anisotropy = Math.min(4, aniso); t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+  const t = lin(new DataTexture(m.mask, m.n, m.n, RedFormat, UnsignedByteType)), L = lin(new DataTexture(m.hf, LV, LV, RedFormat, HalfFloatType)); t.anisotropy = Math.min(4, aniso); await drip(t, 'RED', 'UNSIGNED_BYTE', m.n); await drip(L, 'RED', 'HALF_FLOAT', LV); t.image.data = null;   // bellekte 16 MB kopya kalmaz
   return { t, L, a: 0, use: () => Object.assign(MASK, { x: cx, z: cz, s: S, a: 0, cpu, lev, lk: m.lk }), c: new Vector3(cx, cz, S), sea: m.sea, polys: m.polys, lakes: m.lakes, cpu, lev };
 }
-export async function waterFar(cx, cz) { const m = await yer('far', { cx, cz, us: US }); return { t: lin(new DataTexture(m.o, m.N, m.N, RGFormat, HalfFloatType)), c: new Vector3(cx, cz, m.S) }; }
+export async function waterFar(cx, cz) { const m = await yer('far', { cx, cz, us: US }), t = lin(new DataTexture(m.o, m.N, m.N, RGFormat, HalfFloatType)); await drip(t, 'RG', 'HALF_FLOAT', m.N * 2); return { t, c: new Vector3(cx, cz, m.S) }; }
 export function inWater(x, z, msl) { if (!MASK.cpu || (IS_PIT && msl > 229)) return false; const c = Math.cos(MASK.a || 0), s = Math.sin(MASK.a || 0), dx = (x - MASK.x) / MASK.s, dz = (z - MASK.z) / MASK.s, u = Math.floor((dx * c + dz * s + .5) * 2048), v = Math.floor((dz * c - dx * s + .5) * 2048); return u >= 0 && v >= 0 && u < 2048 && v < 2048 && MASK.cpu[v * 2048 + u] > 200 && (IS_PIT || msl < MASK.lev[(v >> 2) * LV + (u >> 2)] + (MASK.lk ? 16 : 9)); }
 // Uzaktaki karoların su yüzeyi onlarca metre dalgalı olabildiği için düzey payı uzaklıkla büyür (en çok 60 m)
 export const waterGLSL = !IS_PIT ? `uniform sampler2D uMask,uLT,uFM; uniform float uHas,uHF,uTol; uniform vec3 uMC,uFC; uniform vec4 uMA; ${curvGLSL}
