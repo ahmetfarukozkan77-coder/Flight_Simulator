@@ -76,7 +76,7 @@ class App {
   toMenu(first) { this.state = 'menu'; this.settle = 0; this.warp = 1; this.ui.msg('', 0); if (this.ms.on) this.ms.quit(); this.input.enabled = false; document.querySelector('#hud').hidden = true; this.cam = 'menu'; this.menuT = 0; this.wx = this.weather(); this.menuSky(); this.place(true); this.ui.menu(); if (!first) this.theme(); }
   // --- uçuş planı
   // Araziye göre bulunan plan (P.tp) yalnızca aynı uçuş, uçak ve pist seçimi için geçerlidir (P.tpk)
-  planKey(P, e = this.legs(P)) { return [P.dep, P.arr, P.alt, P.dep || !P.pt ? '' : [P.pt.lat, P.pt.lon, P.pt.agl, P.pt.g], plane.id, e.from?.rw?.id, e.to?.id, REGION.lat.toFixed(2), REGION.lon.toFixed(2)].join('|'); }
+  planKey(P, e = this.legs(P)) { return ['r2', P.dep, P.arr, P.alt, P.dep || !P.pt ? '' : [P.pt.lat, P.pt.lon, P.pt.agl, P.pt.g], plane.id, e.from?.rw?.id, e.to?.id, REGION.lat.toFixed(2), REGION.lon.toFixed(2)].join('|'); }
   // Varış yüklü bölgeye sığmıyorsa uzun uçuş: büyük çember rotası
   isLong(P, from) { if (!P.arr) return false; const b = byId.get(P.arr.split(' ')[0]), a = from || (P.dep ? byId.get(P.dep.split(' ')[0]) : P.pt); return !!(a && b) && (!AIRPORTS[b.id] || distLL(a.lat, a.lon, b.lat, b.lon) > LONG); }
   // Seçilen uçuşun uçları: kalkış, varış, aday pist başları ve en az seyir irtifası
