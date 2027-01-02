@@ -51,8 +51,18 @@ function toggle(t, r) {
   q.visible = S; q.active = A; for (const c of t.children) toggle(c, r);
 }
 export class Sweep {
-  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache, un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (this.g) return; const n = performance.now(); if (n - (this.ut || 0) < 1500 && M.cachedBytes < M.maxBytesSize * .97) return; this.ut = n; un(); };   // binlerce parçayı sıralamak pahalı; en çok 1,5 saniyede bir
-    }   // tarama sürerken parça silinmez
+  constructor(tiles) { this.t = tiles; this.g = null; this.st = 0; this.keep = []; const M = tiles.lruCache; this.un = M.unloadUnusedContent.bind(M); M.unloadUnusedContent = () => { if (!this.g) this.trim(); }; }   // tarama sürerken parça silinmez
+  // Bellek dolunca en eski parçaları siler. Kitaplık her seferinde bütün listeyi karşılaştırarak sıralıyor (10 bin parçada 20-30 ms);
+  // burada sıra sayıyla bulunur ve silme işi karelere bölünür. Öncelik aynı: yol üstü parçaları en son, en uzun süredir görülmeyen ve en derindeki önce.
+  trim() {
+    const M = this.t.lruCache, { itemSet: A, usedSet: U, loadedSet: D, resourceTracker: B } = M, by = B.getTotalBytes(), hard = by > M.maxBytesSize || A.size > M.maxSize; if (by <= M.minBytesSize && A.size <= M.minSize) { this.old = null; return; } const t0 = performance.now();
+    if (!this.old) {
+      if (t0 - (this.ut || 0) < 1500 && !hard && by < M.maxBytesSize * .97) return; this.ut = t0; const L = []; for (const t of A.keys()) if (!U.has(t)) L.push(t); if (!L.length) { if (hard) this.un(); return; }
+      const K = new Float64Array(L.length); for (let i = 0; i < L.length; i++) { const t = L[i]; K[i] = ((t.keep ? 2e10 : 0) + (D.has(t) ? 1e10 : 0) + Math.max(0, t.traversal?.lastFrameVisited || 0) * 1024 + 1023 - Math.min(1023, Math.max(0, t.internal.depthFromRenderedParent))) * 65536 + i; } K.sort();
+      const ex = by - M.minBytesSize, n = A.size - M.minSize; this.old = { L, K, i: 0, by: ex > 0 ? by - Math.min(ex, Math.max(ex, M.minBytesSize) * M.unloadPercent) : Infinity, n: n > 0 ? A.size - Math.ceil(Math.min(n, M.minSize * M.unloadPercent)) : Infinity };
+    }
+    const o = this.old, ms = hard ? 8 : 2; for (; o.i < o.K.length; o.i++) { if (B.getTotalBytes() <= o.by && A.size <= o.n) break; if (performance.now() - t0 > ms) return; const t = o.L[o.K[o.i] % 65536]; if (A.has(t) && !U.has(t)) M.remove(t); } this.old = null;
+  }
   get busy() { return !!this.g; }
   // Bir adım ilerler; tarama bu çağrıda bittiyse true. ms: bu karede harcanabilecek süre
   step(ms) {

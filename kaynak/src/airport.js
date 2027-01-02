@@ -154,6 +154,8 @@ export class Airports {
   drop(k, o) { this.live.delete(k); this.group.remove(o.group); this.points.remove(o.points); o.points.geometry.dispose(); o.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.alphaMap?.dispose(); m.material.dispose(); } }); }
   clear() { for (const [k, o] of [...this.live]) this.drop(k, o); }
   update(p) {
+    // İlk pist göründüğünde ekran kartı programları derleniyor ve uçuş 0,3 sn duruyordu; biri yükleme ekranında kurulup çizdirilir
+    if (this.warm !== 0 && strips.length) { if (!this.warm) { const s = strips.reduce((a, b) => p.distanceToSquared(b.A) < p.distanceToSquared(a.A) ? b : a), o = buildStrip(s, 0, this.aniso, this.conc, this.points.material); o.group.traverse((m) => { m.frustumCulled = false; }); this.group.add(o.group); this.points.add(o.points); this.warm = { o, n: 0 }; } else if (++this.warm.n === 4) { const o = this.warm.o; this.group.remove(o.group); this.points.remove(o.points); } /* malzemeleri durur; silinirse programlar da silinir */ }
     let built = 0; strips.forEach((s, i) => { const d = Math.hypot(p.x - (s.A.x + s.B.x) / 2, p.z - (s.A.z + s.B.z) / 2), o = this.live.get(s); if (!o && d < 24000 && built < 1) { built++; const n = buildStrip(s, i, this.aniso, this.conc, this.points.material); this.live.set(s, n); this.group.add(n.group); this.points.add(n.points); } else if (o && d > 34000) this.drop(s, o); });
   }
 }
